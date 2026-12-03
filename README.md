@@ -90,7 +90,7 @@ Pruebas automáticas: `scripts/prueba_punta_a_punta.py` (flujo y stock) y
 ### Marca
 
 El nombre, logo, colores y tipografía de la tienda y del panel salen de `config/marcas.json`
-(hoy: `buygo`; también están `abri`, `pasillo24` y `skyvend`). Para cambiar: poner `MARCA=pasillo24` en
+(hoy: `buygo24h`; también están `abri`, `pasillo24` y `skyvend`). Para cambiar: poner `MARCA=pasillo24` en
 `/etc/vending.env` y `sudo systemctl restart vending-app`, o cambiar `"activa"` en el JSON.
 
 ## Instalar en el servidor (EC2)
