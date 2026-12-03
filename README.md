@@ -87,6 +87,12 @@ sudo ./despliegue/crear_admin.sh tu@email.com "Tu nombre"         # primer admin
 Pruebas automáticas: `scripts/prueba_punta_a_punta.py` (flujo y stock) y
 `scripts/prueba_interfaz.py --admin-email ... --admin-clave ...` (cuentas, tienda y administración).
 
+### Marca
+
+El nombre, logo, colores y tipografía de la tienda y del panel salen de `config/marcas.json`
+(hoy: `abri`; también están `pasillo24` y `skyvend`). Para cambiar: poner `MARCA=pasillo24` en
+`/etc/vending.env` y `sudo systemctl restart vending-app`, o cambiar `"activa"` en el JSON.
+
 ## Instalar en el servidor (EC2)
 
 Queda al lado de lo que ya corre, sin tocarlo: subdominio propio, código en `/opt/vending`,

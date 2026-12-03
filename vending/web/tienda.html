@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b1846">
-<title>Pasillo 24</title>
+<meta name="theme-color" content="{{MARCA_BARRA}}">
+<title>{{MARCA_NOMBRE}}</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Outfit:wght@800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?{{MARCA_FUENTE_CSS}}&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 
 <style>
   :root { --bg:#fff4ec; --card:#fff; --txt:#2b1846; --sub:#6e5a78; --line:#f1dfd2; --pri:#e8622c; --pri-txt:#fff; --noche:#2b1846; --sol:#ffd166;
@@ -31,7 +31,7 @@
   .err { color:var(--bad); margin-top:10px; min-height:1.2em; font-size:15px; }
   .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; }
   .prod { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:6px; box-shadow:var(--sombra); }
-  .prod .nom { font-weight:600; line-height:1.25; min-height:2.5em; } .prod .precio { font-weight:800; font-size:18px; font-family:Fraunces, Georgia, serif; }
+  .prod .nom { font-weight:600; line-height:1.25; min-height:2.5em; } .prod .precio { font-weight:800; font-size:18px; font-family:var(--fuente-marca); }
   .prod .stock { font-size:12px; color:var(--sub); } .prod.agotado { opacity:.5; }
   .cant { display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
   .cant button { width:40px; height:40px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--txt); font-size:22px; line-height:1; cursor:pointer; }
@@ -39,13 +39,13 @@
   .cant button:disabled { opacity:.35; cursor:default; } .cant span { font-weight:700; font-size:18px; }
   .barra { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .barra .in { max-width:560px; margin:0 auto; display:flex; align-items:center; gap:12px; }
-  .barra .tot { flex:1; } .barra .tot small { display:block; color:var(--sub); font-size:13px; } .barra .tot strong { font-size:20px; font-family:Fraunces, Georgia, serif; }
+  .barra .tot { flex:1; } .barra .tot small { display:block; color:var(--sub); font-size:13px; } .barra .tot strong { font-size:20px; font-family:var(--fuente-marca); }
   .barra .btn { width:auto; margin:0; padding:14px 22px; }
   .aviso { padding:12px 14px; border-radius:12px; font-size:15px; margin-bottom:14px; }
   .aviso.warn { background:var(--warn-bg); color:var(--warn); } .aviso.bad { background:var(--bad-bg); color:var(--bad); }
   .estado { text-align:center; padding:28px 16px; }
   .estado .ico { font-size:64px; line-height:1; } .estado h2 { font-size:24px; margin:16px 0 8px; } .estado p { color:var(--sub); margin:0; font-size:17px; }
-  .cuenta { font-size:56px; font-weight:800; color:var(--pri); font-family:Fraunces, Georgia, serif; margin-top:12px; font-variant-numeric:tabular-nums; }
+  .cuenta { font-size:56px; font-weight:800; color:var(--pri); font-family:var(--fuente-marca); margin-top:12px; font-variant-numeric:tabular-nums; }
   .pasos { display:flex; justify-content:center; gap:6px; margin-top:24px; } .pasos i { width:28px; height:6px; border-radius:3px; background:var(--line); } .pasos i.on { background:var(--pri); }
   .hist { list-style:none; padding:0; margin:0; } .hist li { padding:12px 0; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; }
   .hist li:first-child { border-top:0; } .hist .det { color:var(--sub); font-size:14px; }
@@ -58,20 +58,22 @@
   h2.sec { font-size:17px; margin:24px 0 10px; }
   .marca { display:flex; align-items:center; gap:10px; }
   .marca .logo { width:40px; height:40px; flex:none; }
-  .marca h1 { font-family:Fraunces, Georgia, serif; font-weight:700; letter-spacing:-.02em; }
+  .marca h1 { font-family:var(--fuente-marca); font-weight:var(--peso-marca); letter-spacing:-.02em; }
   .marca h1 span { font-weight:600; color:var(--sub); font-size:.7em; margin-left:6px; letter-spacing:0; }
+  .marca .logo svg { width:100%; height:100%; display:block; }
 </style>
+{{MARCA_ESTILO}}
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="marca"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2b1846"/><path d="M16 54V28a16 16 0 0 1 32 0v26z" fill="#e8622c"/><path d="M23 54V30a9 9 0 0 1 18 0v24z" fill="#2b1846"/><text x="32" y="47" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="13" fill="#ffd166">24</text></svg><div><h1>Pasillo 24</h1><div class="quien" id="quien"></div></div></div>
+    <div class="marca"><span class="logo" aria-hidden="true">{{MARCA_LOGO}}</span><div><h1>{{MARCA_NOMBRE}}</h1><div class="quien" id="quien"></div></div></div>
     <button class="link oculto" id="btnSalir">Salir</button>
   </header>
 
   <!-- Ingreso / registro -->
   <section id="vIngreso" class="oculto">
-    <p style="margin:0 0 16px;color:var(--sub)">Antojos a pasos de tu puerta, las 24 horas. Elegí, pagá y abrí desde el celular.</p>
+    <p style="margin:0 0 16px;color:var(--sub)">{{MARCA_LEMA}}</p>
     <div class="tabs"><button id="tIngresar" class="on">Ingresar</button><button id="tRegistro">Crear cuenta</button></div>
     <form id="fIngresar" class="card" autocomplete="on">
       <label for="iEmail">Email</label><input id="iEmail" type="email" autocomplete="email" required>

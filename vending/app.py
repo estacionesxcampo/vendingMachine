@@ -13,13 +13,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 from .camara import FuenteCarpeta, FuenteCelular
 from .config import Config
 from .flujo import Flujo, PuertaOcupada
+from .marca import Marca
 from .hardware import ShellyPlus1
 from .mqtt_bus import MqttBus
 from .pagos import crear_pasarela
@@ -103,8 +104,10 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
                 return JSONResponse({"detail": "token inválido"}, status_code=401)
         return await call_next(request)
 
+    marca = Marca()
+
     def pagina(nombre: str) -> HTMLResponse:
-        return HTMLResponse((WEB / nombre).read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(marca.aplicar((WEB / nombre).read_text(encoding="utf-8")), headers={"Cache-Control": "no-cache"})
 
     @app.get("/")
     async def _inicio():
@@ -120,7 +123,7 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/logo.svg")
     async def _logo():
-        return FileResponse(WEB / "logo.svg", media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+        return Response(marca.svg_archivo(), media_type="image/svg+xml", headers={"Cache-Control": "no-cache"})
 
     @app.get("/lab", response_class=HTMLResponse)
     async def _compra():
