@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Administración del kiosco</title>
+<title>SkyVend · Administración</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
 <style>
-  :root { --bg:#f4f6fa; --card:#fff; --txt:#151b26; --sub:#5d6778; --line:#e2e6ee; --pri:#1e4fd8; --pri-txt:#fff;
+  :root { --bg:#f3f7ff; --card:#fff; --txt:#0d2244; --sub:#55627a; --line:#dde6f5; --pri:#1f6feb; --pri-txt:#fff; --noche:#0d2244; --sol:#ffc53d;
           --ok:#13804a; --ok-bg:#e6f5ec; --warn:#a6560a; --warn-bg:#fdf1e3; --bad:#b8322a; --bad-bg:#fbeaea; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f131a; --card:#1a1f29; --txt:#e9edf3; --sub:#9aa5b5; --line:#2a313d; --pri:#5b8cff; --pri-txt:#0b1020;
+  @media (prefers-color-scheme: dark) { :root { --bg:#0a1528; --card:#11203a; --txt:#e8eef9; --sub:#9db0cf; --line:#22355a; --pri:#4d8ff5; --pri-txt:#fff; --noche:#060e1c; --sol:#ffc53d;
           --ok:#4cc488; --ok-bg:#15301f; --warn:#f0a35a; --warn-bg:#33240f; --bad:#f07a72; --bad-bg:#371816; } }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  body { margin:0; font:15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
   .wrap { max-width:1100px; margin:0 auto; padding:16px; }
   header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
   header h1 { font-size:20px; margin:0; } .quien { color:var(--sub); font-size:13px; }
@@ -46,12 +50,16 @@
   .oculto { display:none !important; }
   .login { max-width:380px; margin:10vh auto; } .login input { width:100%; } .login .btn { width:100%; margin-top:16px; padding:12px; }
   tr.click { cursor:pointer; } tr.click:hover td { background:var(--bg); }
+  .marca { display:flex; align-items:center; gap:10px; }
+  .marca .logo { width:40px; height:40px; flex:none; }
+  .marca h1 { font-family:Outfit, Inter, system-ui, sans-serif; font-weight:800; letter-spacing:-.02em; }
+  .marca h1 span { font-weight:600; color:var(--sub); font-size:.7em; margin-left:6px; letter-spacing:0; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <form class="card login oculto" id="vLogin">
-    <h1 style="font-size:20px;margin:0 0 4px">Administración</h1>
+    <div class="marca" style="margin-bottom:8px"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6feb"/><path d="M17 41c-5 0-8-3.4-8-7.6 0-4 3-7 7-7.4C17.4 19.8 22.4 16 28.5 16c6.4 0 11.4 4.2 12.4 10 .7-.1 1.3-.2 2-.2 5.4 0 9.1 3.8 9.1 7.7S48.3 41 43 41z" fill="#fff"/><rect x="25" y="29" width="14" height="23" rx="2.5" fill="#0d2244"/><circle cx="35.5" cy="41" r="1.6" fill="#ffc53d"/><circle cx="50" cy="14" r="5" fill="#ffc53d"/></svg><h1 style="font-size:22px;margin:0">SkyVend<span>Administración</span></h1></div>
     <div class="sub">Ingresá con tu cuenta de administrador.</div>
     <label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email" required>
     <label for="lClave">Clave</label><input id="lClave" type="password" autocomplete="current-password" required>
@@ -61,7 +69,7 @@
 
   <div id="vApp" class="oculto">
     <header>
-      <div><h1>Administración del kiosco</h1><div class="quien" id="quien"></div></div>
+      <div class="marca"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f6feb"/><path d="M17 41c-5 0-8-3.4-8-7.6 0-4 3-7 7-7.4C17.4 19.8 22.4 16 28.5 16c6.4 0 11.4 4.2 12.4 10 .7-.1 1.3-.2 2-.2 5.4 0 9.1 3.8 9.1 7.7S48.3 41 43 41z" fill="#fff"/><rect x="25" y="29" width="14" height="23" rx="2.5" fill="#0d2244"/><circle cx="35.5" cy="41" r="1.6" fill="#ffc53d"/><circle cx="50" cy="14" r="5" fill="#ffc53d"/></svg><div><h1>SkyVend<span>Administración</span></h1><div class="quien" id="quien"></div></div></div>
       <div><a class="btn sec peq" href="/tienda" target="_blank">Ver tienda</a> <button class="btn sec peq" id="btnSalir">Salir</button></div>
     </header>
     <nav id="nav">

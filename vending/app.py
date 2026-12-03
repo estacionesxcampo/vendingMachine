@@ -118,6 +118,10 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
     async def _admin():
         return pagina("admin.html")
 
+    @app.get("/logo.svg")
+    async def _logo():
+        return FileResponse(WEB / "logo.svg", media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+
     @app.get("/lab", response_class=HTMLResponse)
     async def _compra():
         return pagina("compra.html")
