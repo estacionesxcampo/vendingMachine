@@ -84,11 +84,18 @@
       <div class="err" id="eIngresar"></div>
     </form>
     <form id="fRegistro" class="card oculto" autocomplete="on">
-      <label for="rNombre">Nombre</label><input id="rNombre" autocomplete="name" required maxlength="120">
+      <label for="rNombre">Nombre completo</label><input id="rNombre" autocomplete="given-name" required maxlength="120">
+      <label for="rApellido">Apellido completo</label><input id="rApellido" autocomplete="family-name" required maxlength="120">
+      <label for="rDoc">Número de documento</label><input id="rDoc" required maxlength="30" placeholder="Cédula o pasaporte">
+      <label for="rNac">Nacionalidad</label><input id="rNac" list="lNac" required maxlength="60">
+      <label for="rDir">Dirección</label><input id="rDir" autocomplete="street-address" required maxlength="200">
+      <label for="rPais">País</label><input id="rPais" list="lPais" autocomplete="country-name" required maxlength="60">
       <label for="rEmail">Email</label><input id="rEmail" type="email" autocomplete="email" required>
-      <label for="rTel">WhatsApp (opcional)</label><input id="rTel" type="tel" autocomplete="tel" maxlength="40" placeholder="+595 9xx xxx xxx">
-      <label for="rDepto">Departamento</label><select id="rDepto"></select>
+      <label for="rTel">WhatsApp / Celular</label><input id="rTel" type="tel" autocomplete="tel" required maxlength="40" placeholder="+595 9xx xxx xxx">
       <label for="rClave">Clave (mínimo 8 caracteres)</label><input id="rClave" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="rClave2">Repetí la clave</label><input id="rClave2" type="password" autocomplete="new-password" minlength="8" required>
+      <datalist id="lPais"><option value="Paraguay"><option value="Argentina"><option value="Brasil"><option value="Uruguay"><option value="Bolivia"><option value="Chile"><option value="Perú"><option value="Colombia"><option value="Ecuador"><option value="Venezuela"><option value="México"><option value="Estados Unidos"><option value="Canadá"><option value="España"><option value="Portugal"><option value="Italia"><option value="Francia"><option value="Alemania"><option value="Reino Unido"><option value="Países Bajos"><option value="Suiza"><option value="Japón"><option value="China"><option value="Corea del Sur"><option value="Taiwán"><option value="Israel"><option value="Líbano"><option value="Australia"><option value="Otro"></datalist>
+      <datalist id="lNac"><option value="paraguaya"><option value="argentina"><option value="brasileña"><option value="uruguaya"><option value="boliviana"><option value="chilena"><option value="peruana"><option value="colombiana"><option value="ecuatoriana"><option value="venezolana"><option value="mexicana"><option value="estadounidense"><option value="canadiense"><option value="española"><option value="portuguesa"><option value="italiana"><option value="francesa"><option value="alemana"><option value="británica"><option value="neerlandesa"><option value="suiza"><option value="japonesa"><option value="china"><option value="coreana"><option value="taiwanesa"><option value="israelí"><option value="libanesa"><option value="australiana"></datalist>
       <button class="btn" type="submit">Crear cuenta</button>
       <div class="err" id="eRegistro"></div>
     </form>
@@ -164,22 +171,23 @@ $('fIngresar').onsubmit = async e => {
 };
 $('fRegistro').onsubmit = async e => {
   e.preventDefault(); $('eRegistro').textContent = '';
+  if ($('rClave').value !== $('rClave2').value) { $('eRegistro').textContent = 'Las dos claves no coinciden.'; $('rClave2').focus(); return; }
   try {
-    yo = await api('/api/cuenta/registro', {nombre: $('rNombre').value, email: $('rEmail').value, telefono: $('rTel').value,
-                                            departamento: $('rDepto').value, clave: $('rClave').value});
+    yo = await api('/api/cuenta/registro', {nombre: $('rNombre').value, apellido: $('rApellido').value, documento: $('rDoc').value,
+                                            nacionalidad: $('rNac').value, direccion: $('rDir').value, pais: $('rPais').value,
+                                            email: $('rEmail').value, telefono: $('rTel').value,
+                                            clave: $('rClave').value, clave2: $('rClave2').value});
     entrar();
   } catch (err) { $('eRegistro').textContent = err.message; }
 };
 $('btnSalir').onclick = async () => { await api('/api/cuenta/salir', {}).catch(() => {}); location.reload(); };
 
 async function inicio() {
-  try { const o = await api('/api/cuenta/opciones');
-        $('rDepto').innerHTML = '<option value="">Elegí…</option>' + o.departamentos.map(d => `<option>${esc(d)}</option>`).join(''); } catch (e) {}
   try { yo = await api('/api/cuenta/yo'); entrar(); }
   catch (e) { ver('vIngreso'); }
 }
 function entrar() {
-  $('quien').textContent = `${yo.nombre}${yo.departamento ? ' · Depto ' + yo.departamento : ''}`;
+  $('quien').textContent = yo.nombre_completo || yo.nombre;
   $('btnSalir').classList.remove('oculto');
   const activo = leer('pedido');
   if (activo) seguir(activo); else abrirTienda();

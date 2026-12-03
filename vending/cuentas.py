@@ -47,7 +47,9 @@ def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-PUBLICO = ("id", "email", "nombre", "telefono", "departamento", "rol", "activo", "creado", "ultimo_acceso")
+EXTRA = ("apellido", "documento", "nacionalidad", "direccion", "pais")
+LARGO_EXTRA = {"apellido": 120, "documento": 30, "nacionalidad": 60, "direccion": 200, "pais": 60}
+PUBLICO = ("id", "email", "nombre", *EXTRA, "telefono", "departamento", "rol", "activo", "creado", "ultimo_acceso")
 
 
 def publico(u: dict) -> dict:
@@ -56,6 +58,7 @@ def publico(u: dict) -> dict:
         if isinstance(d.get(k), datetime):
             d[k] = d[k].isoformat(timespec="seconds")
     d["activo"] = bool(d.get("activo"))
+    d["nombre_completo"] = " ".join(x for x in (d.get("nombre"), d.get("apellido")) if x)
     return d
 
 
@@ -88,7 +91,8 @@ class Cuentas:
         self.db = db
         self.limitador = Limitador()
 
-    def crear(self, email: str, nombre: str, clave: str, telefono: str = "", departamento: str = "", rol: str = "huesped") -> dict:
+    def crear(self, email: str, nombre: str, clave: str, telefono: str = "", departamento: str = "", rol: str = "huesped",
+              **extra: str) -> dict:
         email = email.strip().lower()
         nombre = nombre.strip()
         if not EMAIL_RE.match(email) or len(email) > 190:
@@ -99,11 +103,12 @@ class Cuentas:
             raise ErrorCuenta("La clave debe tener al menos 8 caracteres")
         if rol not in ("huesped", "admin"):
             raise ErrorCuenta("Rol inválido")
+        extra = {k: str(extra.get(k) or "").strip()[:LARGO_EXTRA[k]] for k in EXTRA}
         try:
             with self.db.cursor() as c:
-                c.execute("""INSERT INTO usuarios (email, nombre, telefono, departamento, clave_hash, rol)
-                             VALUES (%s,%s,%s,%s,%s,%s)""",
-                          (email, nombre, telefono.strip()[:40], departamento.strip()[:20], hashear(clave), rol))
+                c.execute(f"""INSERT INTO usuarios (email, nombre, {', '.join(EXTRA)}, telefono, departamento, clave_hash, rol)
+                             VALUES (%s,%s,{', '.join(['%s'] * len(EXTRA))},%s,%s,%s,%s)""",
+                          (email, nombre, *extra.values(), telefono.strip()[:40], departamento.strip()[:20], hashear(clave), rol))
                 uid = c.lastrowid
         except pymysql.err.IntegrityError:
             raise ErrorCuenta("Ya existe una cuenta con ese email")

@@ -140,10 +140,14 @@
 
 <dialog id="dUsr"><form method="dialog" id="fUsr">
   <h2>Nuevo usuario</h2>
-  <label for="uNombre">Nombre</label><input id="uNombre" required maxlength="120">
+  <label for="uNombre">Nombre completo</label><input id="uNombre" required maxlength="120">
+  <label for="uApellido">Apellido completo</label><input id="uApellido" maxlength="120">
+  <label for="uDoc">Número de documento</label><input id="uDoc" maxlength="30">
+  <label for="uNac">Nacionalidad</label><input id="uNac" maxlength="60">
+  <label for="uDir">Dirección</label><input id="uDir" maxlength="200">
+  <label for="uPais">País</label><input id="uPais" maxlength="60">
   <label for="uEmail">Email</label><input id="uEmail" type="email" required>
-  <label for="uTel">Teléfono</label><input id="uTel" maxlength="40">
-  <label for="uDepto">Departamento</label><input id="uDepto" maxlength="20">
+  <label for="uTel">WhatsApp / Celular</label><input id="uTel" type="tel" maxlength="40">
   <label for="uRol">Rol</label><select id="uRol"><option value="huesped">Huésped</option><option value="admin">Administrador</option></select>
   <label for="uClave">Clave inicial (mínimo 8)</label><input id="uClave" minlength="8" required>
   <div class="err" id="eUsr"></div>
@@ -229,7 +233,7 @@ async function pedidos() {
   window._pedidos = lista;
   $('tPedidos').innerHTML = '<tr><th>Fecha</th><th>Huésped</th><th>Puerta</th><th>Productos</th><th class="num">Monto</th><th>Estado</th></tr>' +
     (lista.map((p, i) => `<tr class="click" onclick="verPedido(${i})"><td>${fecha(p.creado)}</td>
-      <td>${p.usuario ? esc(p.usuario.nombre) + (p.usuario.departamento ? ' · ' + esc(p.usuario.departamento) : '') : '<span class="sub">laboratorio</span>'}</td>
+      <td>${p.usuario ? esc(p.usuario.nombre) + (p.usuario.celular ? `<div class="sub">${esc(p.usuario.celular)}</div>` : '') : '<span class="sub">laboratorio</span>'}</td>
       <td>${esc(p.puerta)}</td><td>${esc(p.productos.join(', '))}</td><td class="num">${gs(p.monto)}</td>
       <td><span class="pill ${ESTILO[p.estado] || ''}">${esc(p.estado)}</span>${p.alerta ? `<div class="sub">${esc(p.alerta)}</div>` : ''}</td></tr>`).join('')
      || '<tr><td colspan="6" class="sub">No hay pedidos.</td></tr>');
@@ -319,8 +323,11 @@ async function quitarStock(i) {
 // ---------- usuarios ----------
 async function usuarios() {
   const l = await api('/api/admin/usuarios'); window._usr = l;
-  $('tUsuarios').innerHTML = '<tr><th>Nombre</th><th>Email</th><th>Depto</th><th>Rol</th><th class="num">Compras</th><th class="num">Gastado</th><th>Último acceso</th><th></th></tr>' +
-    l.map((u, i) => `<tr><td>${esc(u.nombre)}${u.telefono ? `<div class="sub">${esc(u.telefono)}</div>` : ''}</td><td>${esc(u.email)}</td><td>${esc(u.departamento)}</td>
+  $('tUsuarios').innerHTML = '<tr><th>Nombre</th><th>Documento</th><th>Dirección</th><th>Email</th><th>Rol</th><th class="num">Compras</th><th class="num">Gastado</th><th>Último acceso</th><th></th></tr>' +
+    l.map((u, i) => `<tr><td>${esc(u.nombre_completo || u.nombre)}${u.telefono ? `<div class="sub">WhatsApp ${esc(u.telefono)}</div>` : ''}</td>
+      <td>${esc(u.documento)}${u.nacionalidad ? `<div class="sub">${esc(u.nacionalidad)}</div>` : ''}</td>
+      <td>${esc(u.direccion)}${u.pais ? `<div class="sub">${esc(u.pais)}</div>` : ''}${u.departamento ? `<div class="sub">Depto ${esc(u.departamento)}</div>` : ''}</td>
+      <td>${esc(u.email)}</td>
       <td><span class="pill ${u.rol === 'admin' ? 'warn' : ''}">${u.rol === 'admin' ? 'Admin' : 'Huésped'}</span></td>
       <td class="num">${u.pedidos}</td><td class="num">${gs(u.gastado_gs)}</td><td>${fecha(u.ultimo_acceso)}</td>
       <td>${u.id === yo.id ? '<span class="sub">vos</span>' : `<button class="btn ${u.activo ? 'bad' : 'sec'} peq" onclick="activar(${i})">${u.activo ? 'Desactivar' : 'Activar'}</button>`}</td></tr>`).join('');
@@ -334,8 +341,9 @@ $('fUsr').onsubmit = async e => {
   if (e.submitter && e.submitter.value === 'cancelar') return;
   e.preventDefault();
   try {
-    await api('/api/admin/usuarios', {nombre: $('uNombre').value, email: $('uEmail').value, telefono: $('uTel').value,
-      departamento: $('uDepto').value, rol: $('uRol').value, clave: $('uClave').value});
+    await api('/api/admin/usuarios', {nombre: $('uNombre').value, apellido: $('uApellido').value, documento: $('uDoc').value,
+      nacionalidad: $('uNac').value, direccion: $('uDir').value, pais: $('uPais').value,
+      email: $('uEmail').value, telefono: $('uTel').value, rol: $('uRol').value, clave: $('uClave').value});
     $('dUsr').close(); usuarios();
   } catch (err) { $('eUsr').textContent = err.message; }
 };

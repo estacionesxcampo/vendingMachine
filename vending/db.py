@@ -179,7 +179,8 @@ class RegistroMySQL:
 
     def _leer(self, filtro: str, args: tuple) -> list[dict]:
         with self.db.cursor() as c:
-            c.execute(f"""SELECT p.*, u.nombre usuario_nombre, u.departamento usuario_depto
+            c.execute(f"""SELECT p.*, TRIM(CONCAT(u.nombre, ' ', u.apellido)) usuario_nombre, u.departamento usuario_depto,
+                                 u.telefono usuario_tel
                           FROM pedidos p LEFT JOIN usuarios u ON u.id = p.usuario_id {filtro}""", args)
             pedidos = c.fetchall()
             if not pedidos:
@@ -207,7 +208,7 @@ class RegistroMySQL:
             if p["id"] not in self.activos and p["estado"] not in ESTADOS_FINALES:
                 ped.alerta = ped.alerta or "Pedido interrumpido (reinicio del sistema)"
             d = ped.a_dict()
-            d["usuario"] = {"nombre": p["usuario_nombre"], "departamento": p["usuario_depto"]} if p["usuario_id"] else None
+            d["usuario"] = {"nombre": p["usuario_nombre"], "departamento": p["usuario_depto"], "celular": p["usuario_tel"]} if p["usuario_id"] else None
             res.append(d)
         return res
 

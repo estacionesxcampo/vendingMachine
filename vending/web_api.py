@@ -24,10 +24,24 @@ COOKIE = "vs"
 # ---------- modelos de entrada ----------
 class Registro(BaseModel):
     nombre: str = Field(max_length=120)
+    apellido: str = Field("", max_length=120)
+    documento: str = Field("", max_length=30)
+    nacionalidad: str = Field("", max_length=60)
+    direccion: str = Field("", max_length=200)
+    pais: str = Field("", max_length=60)
     email: str = Field(max_length=190)
-    telefono: str = Field("", max_length=40)
-    departamento: str = Field("", max_length=20)
+    telefono: str = Field("", max_length=40)       # celular (es también el WhatsApp)
+    departamento: str = Field("", max_length=20)   # ya no se pide; queda para cuentas viejas
     clave: str = Field(max_length=200)
+    clave2: str | None = Field(None, max_length=200)
+
+    def datos_extra(self) -> dict:
+        return {k: getattr(self, k) for k in ("apellido", "documento", "nacionalidad", "direccion", "pais")}
+
+
+OBLIGATORIOS_HUESPED = {"nombre": "el nombre", "apellido": "el apellido", "documento": "el número de documento",
+                        "nacionalidad": "la nacionalidad", "direccion": "la dirección", "pais": "el país",
+                        "telefono": "el WhatsApp / celular"}
 
 
 class Ingreso(BaseModel):
@@ -113,10 +127,13 @@ def crear_routers(cfg, db, cuentas: Cuentas, catalogo, registro, flujo, equipos)
 
     @cuenta.post("/registro")
     async def _registro(datos: Registro, request: Request, response: Response):
-        if cfg.departamentos and datos.departamento not in cfg.departamentos:
-            raise HTTPException(422, "Elegí tu departamento")
+        for campo, texto in OBLIGATORIOS_HUESPED.items():
+            if not getattr(datos, campo).strip():
+                raise HTTPException(422, f"Falta {texto}")
+        if datos.clave2 is None or datos.clave != datos.clave2:
+            raise HTTPException(422, "Las dos claves no coinciden")
         try:
-            u = cuentas.crear(datos.email, datos.nombre, datos.clave, datos.telefono, datos.departamento)
+            u = cuentas.crear(datos.email, datos.nombre, datos.clave, datos.telefono, "", **datos.datos_extra())
         except ErrorCuenta as e:
             raise HTTPException(422, str(e))
         poner_cookie(request, response, cuentas.abrir_sesion(u["id"]))
@@ -351,7 +368,8 @@ def crear_routers(cfg, db, cuentas: Cuentas, catalogo, registro, flujo, equipos)
     @adm.post("/usuarios")
     async def _usuario_nuevo(datos: UsuarioNuevo, u: dict = Depends(admin_actual)):
         try:
-            nuevo = cuentas.crear(datos.email, datos.nombre, datos.clave, datos.telefono, datos.departamento, datos.rol)
+            nuevo = cuentas.crear(datos.email, datos.nombre, datos.clave, datos.telefono, datos.departamento, datos.rol,
+                                  **datos.datos_extra())
         except ErrorCuenta as e:
             raise HTTPException(422, str(e))
         auditar(u, "usuario_nuevo", {"id": nuevo["id"], "email": nuevo["email"], "rol": nuevo["rol"]})

@@ -68,7 +68,7 @@ Casos para probar: no abrir la puerta (queda `no_abrio`), dejarla abierta más d
 
 Con `REGISTRO=mysql` el sistema usa la base `vending` (base y usuario propios; no toca otras bases):
 
-- **Tienda** (`/tienda`): el huésped crea su cuenta (nombre, email, WhatsApp, departamento), elige productos
+- **Tienda** (`/tienda`): el huésped crea su cuenta (nombre y apellido completos, documento, nacionalidad, dirección, país, email, WhatsApp / celular y clave repetida), elige productos
   de cada puerta con precio y stock reales, paga (simulado por ahora) y sigue en pantalla cada paso:
   abrir, sacar, cerrar. Ve su historial de compras. Mientras se usa el simulador (`SIMULADOR_URL`), la
   pantalla de seguimiento muestra un botón para abrir y cerrar la puerta simulada.

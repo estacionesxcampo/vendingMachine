@@ -55,13 +55,20 @@ def main() -> int:
     print("Cuentas")
     email = f"huesped-{secrets.token_hex(3)}@prueba.com"
     paso(huesped.get("/api/tienda/catalogo").status_code == 401, "sin sesión no se ve la tienda")
-    r = huesped.post("/api/cuenta/registro", json={"nombre": "Ana Huésped", "email": email, "telefono": "0981",
-                                                     "departamento": "3", "clave": "corta"})
-    paso(r.status_code == 422, "clave corta rechazada")
-    r = huesped.post("/api/cuenta/registro", json={"nombre": "Ana Huésped", "email": email, "telefono": "0981",
-                                                     "departamento": "3", "clave": "clave-segura-1"})
+    def ficha(**kw):
+        d = {"nombre": "Ana María", "apellido": "Huésped Gómez", "documento": "4.123.456", "nacionalidad": "paraguaya",
+             "direccion": "Av. San Blas 123", "pais": "Paraguay", "email": email, "telefono": "+595981000000",
+             "clave": "clave-segura-1", "clave2": "clave-segura-1"}
+        return d | kw
+    paso(huesped.post("/api/cuenta/registro", json=ficha(clave="corta", clave2="corta")).status_code == 422, "clave corta rechazada")
+    paso(huesped.post("/api/cuenta/registro", json=ficha(clave2="otra-clave-1")).status_code == 422, "las dos claves tienen que coincidir")
+    for campo in ("apellido", "documento", "nacionalidad", "direccion", "pais", "telefono"):
+        paso(huesped.post("/api/cuenta/registro", json=ficha(**{campo: " "})).status_code == 422, f"sin {campo} no se registra")
+    r = huesped.post("/api/cuenta/registro", json=ficha())
     paso(r.status_code == 200 and "vs" in huesped.cookies, "registro crea la cuenta y deja la sesión abierta")
-    r = httpx.post(a.app + "/api/cuenta/registro", json={"nombre": "Otra", "email": email, "departamento": "3", "clave": "clave-segura-1"})
+    paso(r.json().get("nombre_completo") == "Ana María Huésped Gómez" and r.json().get("documento") == "4.123.456",
+         "se guardan nombre, apellido y documento")
+    r = httpx.post(a.app + "/api/cuenta/registro", json=ficha(nombre="Otra"))
     paso(r.status_code == 422, "no se puede registrar dos veces el mismo email")
     paso(httpx.post(a.app + "/api/cuenta/ingresar", json={"email": email, "clave": "mala-clave"}).status_code == 401, "clave incorrecta rechazada")
     paso(huesped.get("/api/admin/resumen").status_code == 403, "un huésped no entra a administración")
@@ -83,7 +90,7 @@ def main() -> int:
     paso(bool(fin) and fin["estado"] == "completado", f"pedido completado ({fin and fin['estado']})")
     paso(any(p["id"] == pid for p in huesped.get("/api/tienda/mis-pedidos").json()), "aparece en 'mis compras'")
     otro = httpx.Client(base_url=a.app)
-    otro.post("/api/cuenta/registro", json={"nombre": "Beto", "email": f"b-{secrets.token_hex(3)}@prueba.com", "departamento": "1", "clave": "clave-segura-2"})
+    otro.post("/api/cuenta/registro", json=ficha(nombre="Beto", email=f"b-{secrets.token_hex(3)}@prueba.com"))
     paso(otro.get(f"/api/tienda/pedidos/{pid}").status_code == 404, "otro huésped no ve ese pedido")
 
     print("Administración")
@@ -92,7 +99,7 @@ def main() -> int:
     res = admin.get("/api/admin/resumen").json()
     paso(res["ventas_24h"]["pedidos"] >= 1, f"resumen: {res['ventas_24h']}")
     peds = admin.get("/api/admin/pedidos").json()
-    paso(any(p["id"] == pid and p["usuario"]["nombre"] == "Ana Huésped" for p in peds), "el pedido figura con el nombre del huésped")
+    paso(any(p["id"] == pid and p["usuario"]["nombre"] == "Ana María Huésped Gómez" for p in peds), "el pedido figura con el nombre del huésped")
     paso(admin.get(f"/fotos/{fin['foto_despues']}").status_code == 200, "el admin ve las fotos sin token de laboratorio")
     sku = "TEST-" + secrets.token_hex(3)
     r = admin.post("/api/admin/productos", json={"sku": sku, "nombre": "Jugo de prueba", "categoria": "bebida", "precio_gs": 7500})
@@ -113,6 +120,8 @@ def main() -> int:
     usrs = admin.get("/api/admin/usuarios").json()
     ana = next(u for u in usrs if u["email"] == email)
     paso(ana["pedidos"] >= 1, "el listado de usuarios muestra sus compras")
+    paso(ana["documento"] == "4.123.456" and ana["pais"] == "Paraguay" and ana["telefono"] == "+595981000000",
+         "administración ve documento, país y celular")
     paso(admin.put(f"/api/admin/usuarios/{ana['id']}", json={"activo": False}).status_code == 200, "desactivar huésped")
     paso(huesped.get("/api/tienda/catalogo").status_code == 401, "el huésped desactivado pierde la sesión")
     admin.put(f"/api/admin/usuarios/{ana['id']}", json={"activo": True})
