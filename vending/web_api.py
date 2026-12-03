@@ -145,7 +145,7 @@ def crear_routers(cfg, db, cuentas: Cuentas, catalogo, registro, flujo, equipos)
     @cuenta.post("/clave")
     async def _clave(datos: CambioClave, request: Request, response: Response, u: dict = Depends(usuario_actual)):
         if not verificar(datos.actual, u["clave_hash"]):
-            raise HTTPException(401, "La clave actual no es correcta")
+            raise HTTPException(422, "La clave actual no es correcta")
         try:
             cuentas.cambiar_clave(u["id"], datos.nueva)
         except ErrorCuenta as e:
