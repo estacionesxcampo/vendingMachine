@@ -37,7 +37,8 @@ if [[ $EXISTE_USUARIO == 1 && -n $CLAVE_ACTUAL ]]; then
 elif [[ $EXISTE_USUARIO == 1 ]]; then
   echo "Ya existe un usuario MySQL '$USUARIO' que no figura en $ENVF. No se toca. Avisar antes de seguir."; exit 1
 else
-  CLAVE=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28)
+  # Clave larga al azar que cumple validate_password (mayúscula, minúscula, número y símbolo).
+  CLAVE="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)Vx7_q"
   mysql <<SQL
 CREATE DATABASE IF NOT EXISTS \`$BASE\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER '$USUARIO'@'localhost' IDENTIFIED BY '$CLAVE';
