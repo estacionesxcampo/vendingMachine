@@ -59,8 +59,8 @@ class Config:
     token_lab: str = os.environ.get("TOKEN_LAB", "cambiar-esto")
 
     # Tiempos del flujo (segundos)
-    segundos_liberada: int = int(os.environ.get("SEGUNDOS_LIBERADA", "8"))
-    espera_apertura: int = int(os.environ.get("ESPERA_APERTURA", "30"))
+    segundos_liberada: int = int(os.environ.get("SEGUNDOS_LIBERADA", "20"))
+    espera_apertura: int = int(os.environ.get("ESPERA_APERTURA", "22"))
     espera_cierre: int = int(os.environ.get("ESPERA_CIERRE", "120"))
     espera_cierre_max: int = int(os.environ.get("ESPERA_CIERRE_MAX", "600"))
     espera_foto: int = int(os.environ.get("ESPERA_FOTO", "90"))
@@ -80,6 +80,10 @@ class Config:
     mysql_clave: str = os.environ.get("MYSQL_CLAVE", "")
     cargar_ejemplo: bool = _bool("CARGAR_EJEMPLO", True)   # productos de ejemplo si la base está vacía
     archivo_productos: Path = Path(os.environ.get("PRODUCTOS_JSON", str(RAIZ / "config" / "productos_ejemplo.json")))
+
+    # Departamentos para el registro de huéspedes (vacío = campo libre)
+    departamentos: list[str] = field(default_factory=lambda: [d.strip() for d in
+                                     os.environ.get("DEPARTAMENTOS", "1,2,3,4,5,6").split(",") if d.strip()])
 
     puertas: dict[str, Puerta] = field(default_factory=dict)
 

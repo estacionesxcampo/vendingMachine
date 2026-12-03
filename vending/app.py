@@ -14,7 +14,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 from .camara import FuenteCarpeta, FuenteCelular
@@ -55,11 +55,12 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
     equipos = {pid: ShellyPlus1(bus, p) for pid, p in cfg.puertas.items()}
     celular = FuenteCelular(cfg.datos)
     fuente = celular if cfg.fuente_fotos == "celular" else FuenteCarpeta(cfg.datos)
-    db = None
+    db = cuentas = None
     if cfg.registro == "mysql":
+        from .cuentas import Cuentas
         from .db import BaseDatos, CatalogoMySQL, RegistroMySQL
         db = BaseDatos(cfg)
-        registro, catalogo = RegistroMySQL(db), CatalogoMySQL(db)
+        registro, catalogo, cuentas = RegistroMySQL(db), CatalogoMySQL(db), Cuentas(db)
     else:
         registro, catalogo = RegistroArchivo(cfg.datos), CatalogoMemoria(cfg.archivo_productos)
     flujo = Flujo(cfg, equipos, crear_pasarela(cfg.pago), fuente, crear_verificador(cfg.verificador), registro, catalogo)
@@ -79,21 +80,51 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
 
     app = FastAPI(title="Expendedora", lifespan=vida)
 
+    if cuentas is not None:
+        from .web_api import COOKIE, crear_routers
+        for r in crear_routers(cfg, db, cuentas, catalogo, registro, flujo, equipos):
+            app.include_router(r)
+
+    def es_admin(request: Request) -> bool:
+        if cuentas is None:
+            return False
+        u = cuentas.por_sesion(request.cookies.get(COOKIE))
+        return bool(u and u["rol"] == "admin")
+
     @app.middleware("http")
     async def _token(request: Request, call_next):
-        if request.url.path.startswith(("/api", "/fotos")):
+        """Las rutas de laboratorio piden TOKEN_LAB; las de la interfaz usan la sesión del usuario."""
+        ruta = request.url.path
+        if ruta.startswith(("/api/cuenta", "/api/tienda", "/api/admin")):
+            return await call_next(request)
+        if ruta.startswith(("/api", "/fotos")):
             tok = request.headers.get("x-token") or request.query_params.get("token")
-            if tok != cfg.token_lab:
+            if tok != cfg.token_lab and not (ruta.startswith("/fotos") and es_admin(request)):
                 return JSONResponse({"detail": "token inválido"}, status_code=401)
         return await call_next(request)
 
-    @app.get("/", response_class=HTMLResponse)
+    def pagina(nombre: str) -> HTMLResponse:
+        return HTMLResponse((WEB / nombre).read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
+    @app.get("/")
+    async def _inicio():
+        return RedirectResponse("/tienda" if cuentas is not None else "/lab")
+
+    @app.get("/tienda", response_class=HTMLResponse)
+    async def _tienda():
+        return pagina("tienda.html")
+
+    @app.get("/admin", response_class=HTMLResponse)
+    async def _admin():
+        return pagina("admin.html")
+
+    @app.get("/lab", response_class=HTMLResponse)
     async def _compra():
-        return (WEB / "compra.html").read_text(encoding="utf-8")
+        return pagina("compra.html")
 
     @app.get("/camara", response_class=HTMLResponse)
     async def _camara():
-        return (WEB / "camara.html").read_text(encoding="utf-8")
+        return pagina("camara.html")
 
     @app.get("/api/puertas")
     async def _puertas():

@@ -50,6 +50,9 @@ class Flujo:
         except ValueError:
             return str(ruta)
 
+    def ocupada(self, puerta: str) -> bool:
+        return self._ocupada[puerta].locked()
+
     def iniciar(self, pedido: Pedido) -> Pedido:
         if pedido.puerta not in self.puertas:
             raise KeyError(pedido.puerta)
@@ -125,7 +128,8 @@ class Flujo:
         p.evento("liberada", f"{cfg.segundos_liberada}s para abrir")
 
         # 4. Esperar que abra
-        if not await equipo.esperar(abierta=True, segundos=cfg.espera_apertura):
+        # El Shelly vuelve a trabar solo a los segundos_liberada: no tiene sentido esperar mucho más.
+        if not await equipo.esperar(abierta=True, segundos=min(cfg.espera_apertura, cfg.segundos_liberada + 2)):
             await equipo.trabar()
             await self._anular(p, "No abrió la puerta", devolver_stock=True)
             p.evento("no_abrio", "El cliente no abrió la puerta a tiempo; se anula el cobro y vuelve el stock")

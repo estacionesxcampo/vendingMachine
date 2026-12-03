@@ -79,6 +79,9 @@ else
   paso "Se mantiene la configuración existente de $ENVF"
 fi
 TOKEN=$(grep -E '^TOKEN_LAB=' $ENVF | cut -d= -f2)
+# Ajustes de versiones anteriores: 8 s era poco para que el huésped llegue a abrir.
+sed -i -e 's/^SEGUNDOS_LIBERADA=8$/SEGUNDOS_LIBERADA=20/' -e 's/^ESPERA_APERTURA=30$/ESPERA_APERTURA=22/' $ENVF
+grep -q '^DEPARTAMENTOS=' $ENVF || echo "DEPARTAMENTOS=1,2,3,4,5,6" >> $ENVF
 
 # ---------- Broker MQTT propio ----------
 # La expendedora usa su PROPIO broker en 127.0.0.1:$PUERTO_MQTT. Nunca toca el Mosquitto
@@ -166,9 +169,11 @@ fi
 cat <<EOF
 
 Listo. Enlaces (guardalos, llevan el token):
-  Compras:    https://$DOMINIO/?token=$TOKEN
-  Celular:    https://$DOMINIO/camara?token=$TOKEN
-  Simulador:  https://$DOMINIO/sim/?token=$TOKEN
+  Tienda (huéspedes):  https://$DOMINIO/tienda
+  Administración:      https://$DOMINIO/admin      (primer admin: ./despliegue/crear_admin.sh tu@email.com "Tu nombre")
+  Celular (cámara):    https://$DOMINIO/camara?token=$TOKEN
+  Simulador:           https://$DOMINIO/sim/?token=$TOKEN
+  Laboratorio:         https://$DOMINIO/lab?token=$TOKEN
 
 Logs:        journalctl -u vending-app -f      journalctl -u vending-sim -f
 Actualizar:  cd <carpeta del repo> && git pull && sudo ./despliegue/instalar.sh $DOMINIO

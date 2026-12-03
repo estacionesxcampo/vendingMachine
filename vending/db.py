@@ -41,6 +41,7 @@ class BaseDatos:
             host=self.cfg.mysql_host, port=self.cfg.mysql_puerto, user=self.cfg.mysql_usuario,
             password=self.cfg.mysql_clave, database=self.cfg.mysql_base, charset="utf8mb4",
             cursorclass=pymysql.cursors.DictCursor, autocommit=False, connect_timeout=5,
+            init_command="SET time_zone='+00:00'",   # todo en UTC
         )
         try:
             with con.cursor() as cur:
@@ -122,15 +123,15 @@ class RegistroMySQL:
             v = p.verificacion or {}
             ahora = _dt(p.eventos[-1]["t"]) if p.eventos else _dt(p.creado)
             with self.db.cursor() as c:
-                c.execute("""INSERT INTO pedidos (id, puerta_id, estado, terminado, monto_gs, pago_ref, foto_antes, foto_despues,
+                c.execute("""INSERT INTO pedidos (id, puerta_id, usuario_id, estado, terminado, monto_gs, pago_ref, foto_antes, foto_despues,
                                alerta, verif_estado, verif_detalle, verif_confianza, verif_detectado, creado, actualizado)
-                             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                              ON DUPLICATE KEY UPDATE estado=VALUES(estado), terminado=VALUES(terminado), pago_ref=VALUES(pago_ref),
                                foto_antes=VALUES(foto_antes), foto_despues=VALUES(foto_despues), alerta=VALUES(alerta),
                                verif_estado=VALUES(verif_estado), verif_detalle=VALUES(verif_detalle),
                                verif_confianza=VALUES(verif_confianza), verif_detectado=VALUES(verif_detectado),
                                actualizado=VALUES(actualizado)""",
-                          (p.id, p.puerta, p.estado, p.terminado, p.monto, p.pago_ref, p.foto_antes, p.foto_despues,
+                          (p.id, p.puerta, p.usuario_id, p.estado, p.terminado, p.monto, p.pago_ref, p.foto_antes, p.foto_despues,
                            p.alerta, v.get("estado"), v.get("detalle"), v.get("confianza"),
                            json.dumps(v.get("detectado"), ensure_ascii=False) if v else None, _dt(p.creado), ahora))
                 if not items_ok:
@@ -161,11 +162,25 @@ class RegistroMySQL:
         return r[0] if r else None
 
     def ultimos(self, n: int = 20) -> list[dict]:
-        return self._leer("ORDER BY p.creado DESC LIMIT %s", (max(1, min(n, 200)),))
+        return self.buscar(n=n)
+
+    def buscar(self, n: int = 50, usuario_id: int | None = None, puerta: str | None = None,
+               estado: str | None = None, desde: datetime | None = None) -> list[dict]:
+        cond, args = [], []
+        for campo, valor in (("p.usuario_id", usuario_id), ("p.puerta_id", puerta), ("p.estado", estado)):
+            if valor not in (None, ""):
+                cond.append(f"{campo}=%s")
+                args.append(valor)
+        if desde:
+            cond.append("p.creado >= %s")
+            args.append(desde)
+        donde = ("WHERE " + " AND ".join(cond)) if cond else ""
+        return self._leer(f"{donde} ORDER BY p.creado DESC LIMIT %s", (*args, max(1, min(n, 500))))
 
     def _leer(self, filtro: str, args: tuple) -> list[dict]:
         with self.db.cursor() as c:
-            c.execute(f"SELECT p.* FROM pedidos p {filtro}", args)
+            c.execute(f"""SELECT p.*, u.nombre usuario_nombre, u.departamento usuario_depto
+                          FROM pedidos p LEFT JOIN usuarios u ON u.id = p.usuario_id {filtro}""", args)
             pedidos = c.fetchall()
             if not pedidos:
                 return []
@@ -179,7 +194,7 @@ class RegistroMySQL:
         for p in pedidos:
             ped = Pedido(puerta=p["puerta_id"], id=p["id"], estado=p["estado"], creado=_ts(p["creado"]),
                          pago_ref=p["pago_ref"], foto_antes=p["foto_antes"], foto_despues=p["foto_despues"],
-                         alerta=p["alerta"],
+                         alerta=p["alerta"], usuario_id=p["usuario_id"],
                          items=[{"producto_id": i["producto_id"], "nombre": i["nombre"], "cantidad": i["cantidad"],
                                  "precio_gs": i["precio_unit_gs"]} for i in items if i["pedido_id"] == p["id"]])
             ped.eventos = [{"t": _ts(e["t"]), "estado": e["estado"], "detalle": e["detalle"]}
@@ -191,7 +206,9 @@ class RegistroMySQL:
             # Si el proceso se reinició con un pedido a medio camino, se muestra como tal.
             if p["id"] not in self.activos and p["estado"] not in ESTADOS_FINALES:
                 ped.alerta = ped.alerta or "Pedido interrumpido (reinicio del sistema)"
-            res.append(ped.a_dict())
+            d = ped.a_dict()
+            d["usuario"] = {"nombre": p["usuario_nombre"], "departamento": p["usuario_depto"]} if p["usuario_id"] else None
+            res.append(d)
         return res
 
 

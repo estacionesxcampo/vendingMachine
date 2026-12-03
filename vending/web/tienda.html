@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e4fd8">
+<title>Kiosco del edificio</title>
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --txt:#151b26; --sub:#5d6778; --line:#e2e6ee; --pri:#1e4fd8; --pri-txt:#fff;
+          --ok:#13804a; --ok-bg:#e6f5ec; --warn:#a6560a; --warn-bg:#fdf1e3; --bad:#b8322a; --bad-bg:#fbeaea; --sombra:0 1px 3px rgba(20,30,50,.08); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f131a; --card:#1a1f29; --txt:#e9edf3; --sub:#9aa5b5; --line:#2a313d; --pri:#5b8cff; --pri-txt:#0b1020;
+          --ok:#4cc488; --ok-bg:#15301f; --warn:#f0a35a; --warn-bg:#33240f; --bad:#f07a72; --bad-bg:#371816; --sombra:none; } }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:560px; margin:0 auto; padding:16px 16px 120px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+  header h1 { font-size:20px; margin:0; } header .quien { font-size:13px; color:var(--sub); }
+  a, .link { color:var(--pri); background:none; border:0; font:inherit; cursor:pointer; padding:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:var(--sombra); }
+  label { display:block; font-size:14px; color:var(--sub); margin:12px 0 4px; }
+  input, select { width:100%; font:inherit; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--txt); }
+  .btn { display:block; width:100%; font:inherit; font-weight:700; font-size:17px; padding:14px; border-radius:12px; border:0; background:var(--pri); color:var(--pri-txt); cursor:pointer; margin-top:16px; }
+  .btn:disabled { opacity:.5; cursor:default; } .btn.sec { background:transparent; color:var(--pri); border:1px solid var(--pri); }
+  .tabs { display:flex; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px; gap:4px; margin-bottom:16px; }
+  .tabs button { flex:1; font:inherit; font-weight:600; padding:10px; border:0; border-radius:9px; background:transparent; color:var(--sub); cursor:pointer; }
+  .tabs button.on { background:var(--pri); color:var(--pri-txt); }
+  .err { color:var(--bad); margin-top:10px; min-height:1.2em; font-size:15px; }
+  .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; }
+  .prod { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:6px; box-shadow:var(--sombra); }
+  .prod .nom { font-weight:600; line-height:1.25; min-height:2.5em; } .prod .precio { font-weight:700; font-size:17px; }
+  .prod .stock { font-size:12px; color:var(--sub); } .prod.agotado { opacity:.5; }
+  .cant { display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
+  .cant button { width:40px; height:40px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--txt); font-size:22px; line-height:1; cursor:pointer; }
+  .cant button.mas { background:var(--pri); color:var(--pri-txt); border-color:var(--pri); }
+  .cant button:disabled { opacity:.35; cursor:default; } .cant span { font-weight:700; font-size:18px; }
+  .barra { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .barra .in { max-width:560px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .barra .tot { flex:1; } .barra .tot small { display:block; color:var(--sub); font-size:13px; } .barra .tot strong { font-size:19px; }
+  .barra .btn { width:auto; margin:0; padding:14px 22px; }
+  .aviso { padding:12px 14px; border-radius:12px; font-size:15px; margin-bottom:14px; }
+  .aviso.warn { background:var(--warn-bg); color:var(--warn); } .aviso.bad { background:var(--bad-bg); color:var(--bad); }
+  .estado { text-align:center; padding:28px 16px; }
+  .estado .ico { font-size:64px; line-height:1; } .estado h2 { font-size:24px; margin:16px 0 8px; } .estado p { color:var(--sub); margin:0; font-size:17px; }
+  .cuenta { font-size:56px; font-weight:800; color:var(--pri); margin-top:12px; font-variant-numeric:tabular-nums; }
+  .pasos { display:flex; justify-content:center; gap:6px; margin-top:24px; } .pasos i { width:28px; height:6px; border-radius:3px; background:var(--line); } .pasos i.on { background:var(--pri); }
+  .hist { list-style:none; padding:0; margin:0; } .hist li { padding:12px 0; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; }
+  .hist li:first-child { border-top:0; } .hist .det { color:var(--sub); font-size:14px; }
+  .pill { font-size:12px; font-weight:700; padding:3px 8px; border-radius:999px; white-space:nowrap; align-self:flex-start; }
+  .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.bad { background:var(--bad-bg); color:var(--bad); } .pill.warn { background:var(--warn-bg); color:var(--warn); }
+  dialog { border:0; border-radius:16px; padding:20px; width:min(92vw, 420px); background:var(--card); color:var(--txt); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .resumen li { display:flex; justify-content:space-between; padding:6px 0; } .resumen { list-style:none; padding:0; margin:12px 0; }
+  .oculto { display:none !important; }
+  h2.sec { font-size:17px; margin:24px 0 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Kiosco del edificio</h1><div class="quien" id="quien"></div></div>
+    <button class="link oculto" id="btnSalir">Salir</button>
+  </header>
+
+  <!-- Ingreso / registro -->
+  <section id="vIngreso" class="oculto">
+    <div class="tabs"><button id="tIngresar" class="on">Ingresar</button><button id="tRegistro">Crear cuenta</button></div>
+    <form id="fIngresar" class="card" autocomplete="on">
+      <label for="iEmail">Email</label><input id="iEmail" type="email" autocomplete="email" required>
+      <label for="iClave">Clave</label><input id="iClave" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Ingresar</button>
+      <div class="err" id="eIngresar"></div>
+    </form>
+    <form id="fRegistro" class="card oculto" autocomplete="on">
+      <label for="rNombre">Nombre</label><input id="rNombre" autocomplete="name" required maxlength="120">
+      <label for="rEmail">Email</label><input id="rEmail" type="email" autocomplete="email" required>
+      <label for="rTel">WhatsApp (opcional)</label><input id="rTel" type="tel" autocomplete="tel" maxlength="40" placeholder="+595 9xx xxx xxx">
+      <label for="rDepto">Departamento</label><select id="rDepto"></select>
+      <label for="rClave">Clave (mínimo 8 caracteres)</label><input id="rClave" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn" type="submit">Crear cuenta</button>
+      <div class="err" id="eRegistro"></div>
+    </form>
+  </section>
+
+  <!-- Tienda -->
+  <section id="vTienda" class="oculto">
+    <div class="tabs" id="puertas"></div>
+    <div id="avisoPuerta"></div>
+    <div class="grid" id="productos"></div>
+    <h2 class="sec">Mis compras</h2>
+    <div class="card"><ul class="hist" id="historial"></ul></div>
+  </section>
+
+  <!-- Seguimiento del pedido -->
+  <section id="vPedido" class="oculto">
+    <div class="card estado">
+      <div class="ico" id="pIco">⏳</div>
+      <h2 id="pTitulo">Procesando…</h2>
+      <p id="pTexto"></p>
+      <div class="cuenta oculto" id="pCuenta"></div>
+      <div class="pasos" id="pPasos"></div>
+      <button class="btn oculto" id="pVolver">Volver a la tienda</button>
+    </div>
+  </section>
+</div>
+
+<div class="barra oculto" id="barra"><div class="in">
+  <div class="tot"><small id="bCant">0 productos</small><strong id="bTotal">Gs. 0</strong></div>
+  <button class="btn" id="bPagar" disabled>Pagar y abrir</button>
+</div></div>
+
+<dialog id="dPago">
+  <h2 style="margin:0 0 4px;font-size:20px">Confirmar compra</h2>
+  <div style="color:var(--sub);font-size:14px" id="dPuerta"></div>
+  <ul class="resumen" id="dItems"></ul>
+  <div style="display:flex;justify-content:space-between;font-size:18px;border-top:1px solid var(--line);padding-top:10px"><span>Total</span><strong id="dTotal"></strong></div>
+  <div class="aviso warn" style="margin:14px 0 0">Pago de prueba: todavía no se cobra con tarjeta.</div>
+  <button class="btn" id="dConfirmar">Pagar y abrir la puerta</button>
+  <button class="btn sec" id="dCancelar">Cancelar</button>
+  <div class="err" id="eCompra"></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gs = n => 'Gs. ' + Number(n || 0).toLocaleString('es-PY');
+const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+async function api(ruta, datos, metodo) {
+  const op = {method: metodo || (datos ? 'POST' : 'GET'), headers: {}, credentials: 'same-origin'};
+  if (datos) { op.headers['Content-Type'] = 'application/json'; op.body = JSON.stringify(datos); }
+  const r = await fetch(ruta, op);
+  let cuerpo = null; try { cuerpo = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((cuerpo && (typeof cuerpo.detail === 'string' ? cuerpo.detail : 'Revisá los datos')) || 'Error'); e.status = r.status; throw e; }
+  return cuerpo;
+}
+function ver(v) { for (const s of ['vIngreso','vTienda','vPedido']) $(s).classList.toggle('oculto', s !== v); $('barra').classList.toggle('oculto', v !== 'vTienda'); }
+
+let yo = null, catalogo = [], puerta = leer('puerta'), carrito = {}, seguimiento = null;
+
+// ---------- cuenta ----------
+$('tIngresar').onclick = () => { $('tIngresar').classList.add('on'); $('tRegistro').classList.remove('on'); $('fIngresar').classList.remove('oculto'); $('fRegistro').classList.add('oculto'); };
+$('tRegistro').onclick = () => { $('tRegistro').classList.add('on'); $('tIngresar').classList.remove('on'); $('fRegistro').classList.remove('oculto'); $('fIngresar').classList.add('oculto'); };
+$('fIngresar').onsubmit = async e => {
+  e.preventDefault(); $('eIngresar').textContent = '';
+  try { yo = await api('/api/cuenta/ingresar', {email: $('iEmail').value, clave: $('iClave').value}); entrar(); }
+  catch (err) { $('eIngresar').textContent = err.message; }
+};
+$('fRegistro').onsubmit = async e => {
+  e.preventDefault(); $('eRegistro').textContent = '';
+  try {
+    yo = await api('/api/cuenta/registro', {nombre: $('rNombre').value, email: $('rEmail').value, telefono: $('rTel').value,
+                                            departamento: $('rDepto').value, clave: $('rClave').value});
+    entrar();
+  } catch (err) { $('eRegistro').textContent = err.message; }
+};
+$('btnSalir').onclick = async () => { await api('/api/cuenta/salir', {}).catch(() => {}); location.reload(); };
+
+async function inicio() {
+  try { const o = await api('/api/cuenta/opciones');
+        $('rDepto').innerHTML = '<option value="">Elegí…</option>' + o.departamentos.map(d => `<option>${esc(d)}</option>`).join(''); } catch (e) {}
+  try { yo = await api('/api/cuenta/yo'); entrar(); }
+  catch (e) { ver('vIngreso'); }
+}
+function entrar() {
+  $('quien').textContent = `${yo.nombre}${yo.departamento ? ' · Depto ' + yo.departamento : ''}`;
+  $('btnSalir').classList.remove('oculto');
+  const activo = leer('pedido');
+  if (activo) seguir(activo); else abrirTienda();
+}
+
+// ---------- tienda ----------
+async function abrirTienda() {
+  ver('vTienda');
+  try { catalogo = await api('/api/tienda/catalogo'); } catch (e) { if (e.status === 401) return ver('vIngreso'); }
+  if (!catalogo.find(p => p.id === puerta)) puerta = catalogo[0] && catalogo[0].id;
+  pintar(); historial();
+}
+function pintar() {
+  $('puertas').innerHTML = catalogo.map(p => `<button class="${p.id === puerta ? 'on' : ''}" data-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join('');
+  $('puertas').querySelectorAll('button').forEach(b => b.onclick = () => { puerta = b.dataset.p; guardar('puerta', puerta); carrito = {}; pintar(); });
+  const p = catalogo.find(x => x.id === puerta);
+  if (!p) { $('productos').innerHTML = ''; return; }
+  $('avisoPuerta').innerHTML = !p.en_linea ? '<div class="aviso bad">Esta puerta no está disponible ahora.</div>'
+    : p.ocupada ? '<div class="aviso warn">Alguien está usando esta puerta. Esperá un momento.</div>' : '';
+  $('productos').innerHTML = p.productos.length ? p.productos.map(x => {
+    const c = carrito[x.producto_id] || 0, agotado = x.stock <= 0;
+    return `<div class="prod ${agotado ? 'agotado' : ''}"><div class="nom">${esc(x.nombre)}</div>
+      <div class="precio">${gs(x.precio_gs)}</div><div class="stock">${agotado ? 'Agotado' : x.stock <= 3 ? `Quedan ${x.stock}` : '&nbsp;'}</div>
+      <div class="cant"><button data-id="${x.producto_id}" data-d="-1" ${c ? '' : 'disabled'} aria-label="Quitar">−</button><span>${c}</span>
+      <button class="mas" data-id="${x.producto_id}" data-d="1" ${c >= x.stock ? 'disabled' : ''} aria-label="Agregar">+</button></div></div>`;
+  }).join('') : '<p style="color:var(--sub)">No hay productos cargados en esta puerta.</p>';
+  $('productos').querySelectorAll('.cant button').forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.id); carrito[id] = Math.max(0, (carrito[id] || 0) + Number(b.dataset.d)); pintar(); });
+  const items = elegidos(p), n = items.reduce((t, i) => t + i.cantidad, 0);
+  $('bCant').textContent = n === 1 ? '1 producto' : `${n} productos`;
+  $('bTotal').textContent = gs(items.reduce((t, i) => t + i.cantidad * i.precio_gs, 0));
+  $('bPagar').disabled = !n || !p.en_linea || p.ocupada;
+}
+function elegidos(p) {
+  return p.productos.filter(x => carrito[x.producto_id]).map(x => ({...x, cantidad: carrito[x.producto_id]}));
+}
+$('bPagar').onclick = () => {
+  const p = catalogo.find(x => x.id === puerta), items = elegidos(p);
+  $('dPuerta').textContent = p.nombre;
+  $('dItems').innerHTML = items.map(i => `<li><span>${i.cantidad} × ${esc(i.nombre)}</span><span>${gs(i.cantidad * i.precio_gs)}</span></li>`).join('');
+  $('dTotal').textContent = gs(items.reduce((t, i) => t + i.cantidad * i.precio_gs, 0));
+  $('eCompra').textContent = ''; $('dConfirmar').disabled = false;
+  $('dPago').showModal();
+};
+$('dCancelar').onclick = () => $('dPago').close();
+$('dConfirmar').onclick = async () => {
+  $('dConfirmar').disabled = true; $('eCompra').textContent = '';
+  const p = catalogo.find(x => x.id === puerta);
+  try {
+    const ped = await api('/api/tienda/pedidos', {puerta, items: elegidos(p).map(i => ({producto_id: i.producto_id, cantidad: i.cantidad}))});
+    $('dPago').close(); carrito = {}; guardar('pedido', ped.id); seguir(ped.id);
+  } catch (e) { $('eCompra').textContent = e.message; $('dConfirmar').disabled = false; }
+};
+
+async function historial() {
+  try {
+    const h = await api('/api/tienda/mis-pedidos');
+    $('historial').innerHTML = h.length ? h.slice(0, 10).map(p => {
+      const [txt, cls] = ESTADO_CORTO[p.estado] || ['En curso', 'warn'];
+      return `<li><div><div>${esc(p.productos.join(', '))}</div><div class="det">${new Date(p.creado * 1000).toLocaleString('es-PY', {dateStyle:'short', timeStyle:'short'})} · ${gs(p.monto)}</div></div>
+        <span class="pill ${cls}">${txt}</span></li>`; }).join('') : '<li class="det">Todavía no compraste nada.</li>';
+  } catch (e) {}
+}
+const ESTADO_CORTO = {completado:['Listo','ok'], revisar:['Listo','ok'], no_abrio:['Sin cobro','bad'], pago_rechazado:['Rechazado','bad'], error:['Sin cobro','bad']};
+
+// ---------- seguimiento ----------
+const PASOS = ['cobrando', 'preparando', 'liberada', 'abierta', 'cerrada', 'fin'];
+function paso(e) {
+  if (['nuevo','cobrando'].includes(e)) return 'cobrando';
+  if (['pagado','foto_antes'].includes(e)) return 'preparando';
+  if (e === 'alerta_puerta_abierta') return 'abierta';
+  if (['cerrada','foto_despues','verificando'].includes(e)) return 'cerrada';
+  if (['completado','revisar','no_abrio','pago_rechazado','error'].includes(e)) return 'fin';
+  return e;
+}
+async function seguir(pid) {
+  ver('vPedido'); $('pVolver').classList.add('oculto');
+  clearInterval(seguimiento);
+  const tick = async () => {
+    let p;
+    try { p = await api('/api/tienda/pedidos/' + encodeURIComponent(pid)); }
+    catch (e) { if (e.status === 404) { guardar('pedido', null); clearInterval(seguimiento); abrirTienda(); } return; }
+    mostrar(p);
+    if (p.terminado) { clearInterval(seguimiento); guardar('pedido', null); $('pVolver').classList.remove('oculto'); }
+  };
+  await tick(); seguimiento = setInterval(tick, 1000);
+}
+function mostrar(p) {
+  const nombre = (catalogo.find(x => x.id === p.puerta) || {}).nombre || 'la puerta';
+  const seg = (catalogo.find(x => x.id === p.puerta) || {}).segundos_liberada || 20;
+  const e = p.estado, k = paso(e);
+  let ico = '⏳', tit = 'Procesando el pago…', txt = '', cuenta = null;
+  if (k === 'preparando') { ico = '🔐'; tit = 'Preparando la puerta…'; txt = 'Un momento.'; }
+  if (k === 'liberada') {
+    ico = '🔓'; tit = '¡Abrí la puerta ahora!'; txt = `${nombre} está desbloqueada.`;
+    const ev = p.eventos.filter(x => x.estado === 'liberada').pop();
+    if (ev) cuenta = Math.max(0, Math.ceil(ev.t + seg - Date.now() / 1000));
+  }
+  if (k === 'abierta') { ico = '🛒'; tit = 'Sacá tus productos'; txt = 'Después cerrá bien la puerta.'; }
+  if (e === 'alerta_puerta_abierta') { ico = '⚠️'; tit = 'La puerta quedó abierta'; txt = 'Por favor cerrala bien.'; }
+  if (k === 'cerrada') { ico = '👍'; tit = 'Gracias'; txt = 'Estamos registrando tu compra…'; }
+  if (e === 'completado' || e === 'revisar') { ico = '✅'; tit = '¡Listo, que lo disfrutes!'; txt = `Pagaste ${gs(p.monto)}.`; }
+  if (e === 'no_abrio') { ico = '↩️'; tit = 'No se abrió la puerta'; txt = 'Pasó el tiempo y no se abrió. No se te cobró nada.'; }
+  if (e === 'pago_rechazado') { ico = '❌'; tit = 'El pago fue rechazado'; txt = 'No se te cobró nada.'; }
+  if (e === 'error') { ico = '⚠️'; tit = 'Hubo un problema'; txt = p.eventos.some(x => x.estado === 'abierta') ? 'Avisá al anfitrión.' : 'No se te cobró nada. Probá de nuevo en un rato.'; }
+  $('pIco').textContent = ico; $('pTitulo').textContent = tit; $('pTexto').textContent = txt;
+  $('pCuenta').classList.toggle('oculto', cuenta === null); if (cuenta !== null) $('pCuenta').textContent = cuenta;
+  const i = PASOS.indexOf(k);
+  $('pPasos').innerHTML = PASOS.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('');
+}
+$('pVolver').onclick = () => abrirTienda();
+setInterval(() => { if (!$('vTienda').classList.contains('oculto') && !$('dPago').open) api('/api/tienda/catalogo').then(c => { catalogo = c; pintar(); }).catch(() => {}); }, 5000);
+inicio();
+</script>
+</body>
+</html>

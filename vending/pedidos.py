@@ -28,6 +28,7 @@ class Pedido:
     foto_despues: str | None = None
     verificacion: dict | None = None
     alerta: str | None = None
+    usuario_id: int | None = None
     eventos: list[dict] = field(default_factory=list)
     _al_cambiar: Callable[["Pedido"], None] | None = field(default=None, repr=False, compare=False)
 

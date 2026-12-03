@@ -21,7 +21,9 @@ python -m vending.app & pids+=($!)
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 TOKEN=$(grep -E '^TOKEN_LAB=' .env 2>/dev/null | cut -d= -f2 || true)
 echo
-echo "  Compras:     http://${IP:-localhost}:8100/?token=${TOKEN:-cambiar-esto}"
+echo "  Tienda:      http://${IP:-localhost}:8100/tienda      (con REGISTRO=mysql)"
+echo "  Admin:       http://${IP:-localhost}:8100/admin"
+echo "  Laboratorio: http://${IP:-localhost}:8100/lab?token=${TOKEN:-cambiar-esto}"
 echo "  Celular:     http://${IP:-localhost}:8100/camara?token=${TOKEN:-cambiar-esto}"
 echo "  Simulador:   http://${IP:-localhost}:8101/?token=${TOKEN:-cambiar-esto}"
 echo

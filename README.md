@@ -64,6 +64,29 @@ Casos para probar: no abrir la puerta (queda `no_abrio`), dejarla abierta más d
 `ESPERA_CIERRE`, cortar internet del Shelly, `PAGO_SIMULADO=rechazar`,
 `VERIFICACION_SIMULADA=revisar`.
 
+## Fase 2 y 3: base de datos, tienda y administración
+
+Con `REGISTRO=mysql` el sistema usa la base `vending` (base y usuario propios; no toca otras bases):
+
+- **Tienda** (`/tienda`): el huésped crea su cuenta (nombre, email, WhatsApp, departamento), elige productos
+  de cada puerta con precio y stock reales, paga (simulado por ahora) y sigue en pantalla cada paso:
+  abrir, sacar, cerrar. Ve su historial de compras.
+- **Administración** (`/admin`): resumen (ventas 24 h, puertas, stock bajo), pedidos con fotos y pasos,
+  productos y precios, stock por puerta (con historial de movimientos), usuarios (activar, desactivar, crear),
+  apertura manual de puertas para reponer y auditoría de todo lo que hace cada admin.
+- Tablas: `productos`, `stock`, `pedidos`, `pedido_items`, `pedido_eventos`, `pagos`, `movimientos_stock`,
+  `usuarios`, `sesiones`, `auditoria`. Se crean y actualizan solas al arrancar (`despliegue/mysql/*.sql`).
+
+En el servidor, después de `instalar.sh`:
+
+```bash
+sudo ./despliegue/crear_base.sh                                  # base + usuario MySQL propios
+sudo ./despliegue/crear_admin.sh tu@email.com "Tu nombre"         # primer administrador (imprime la clave)
+```
+
+Pruebas automáticas: `scripts/prueba_punta_a_punta.py` (flujo y stock) y
+`scripts/prueba_interfaz.py --admin-email ... --admin-clave ...` (cuentas, tienda y administración).
+
 ## Instalar en el servidor (EC2)
 
 Queda al lado de lo que ya corre, sin tocarlo: subdominio propio, código en `/opt/vending`,
