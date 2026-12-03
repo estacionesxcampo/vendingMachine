@@ -1,0 +1,16 @@
+{
+  "productos": [
+    {"sku": "BEB-COCA-500",  "nombre": "Coca-Cola 500 ml",        "categoria": "bebida", "precio_gs": 10000},
+    {"sku": "BEB-AGUA-500",  "nombre": "Agua mineral 500 ml",     "categoria": "bebida", "precio_gs": 6000},
+    {"sku": "BEB-CERV-473",  "nombre": "Cerveza lata 473 ml",     "categoria": "bebida", "precio_gs": 12000},
+    {"sku": "BEB-ENER-250",  "nombre": "Energizante 250 ml",      "categoria": "bebida", "precio_gs": 15000},
+    {"sku": "SNK-PAPAS-45",  "nombre": "Papas fritas 45 g",       "categoria": "snack",  "precio_gs": 8000},
+    {"sku": "SNK-GALL-100",  "nombre": "Galletitas 100 g",        "categoria": "snack",  "precio_gs": 7000},
+    {"sku": "SNK-CHOC-40",   "nombre": "Chocolate 40 g",          "categoria": "snack",  "precio_gs": 9000},
+    {"sku": "SNK-MANI-50",   "nombre": "Maní salado 50 g",        "categoria": "snack",  "precio_gs": 6000}
+  ],
+  "stock": {
+    "visicooler": {"BEB-COCA-500": 12, "BEB-AGUA-500": 12, "BEB-CERV-473": 12, "BEB-ENER-250": 6},
+    "armario":    {"SNK-PAPAS-45": 10, "SNK-GALL-100": 10, "SNK-CHOC-40": 10, "SNK-MANI-50": 10}
+  }
+}

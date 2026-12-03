@@ -23,7 +23,8 @@ from .flujo import Flujo, PuertaOcupada
 from .hardware import ShellyPlus1
 from .mqtt_bus import MqttBus
 from .pagos import crear_pasarela
-from .pedidos import Pedido, RegistroPedidos
+from .catalogo import CatalogoMemoria, ErrorCatalogo
+from .pedidos import Pedido, RegistroArchivo
 from .verificacion import crear_verificador
 
 log = logging.getLogger("vending")
@@ -31,10 +32,21 @@ WEB = Path(__file__).parent / "web"
 MAX_FOTO = 15 * 1024 * 1024
 
 
+class ItemPedido(BaseModel):
+    producto_id: int
+    cantidad: int = 1
+
+
 class NuevoPedido(BaseModel):
     puerta: str
-    productos: list[str] = []
-    monto: int = 0
+    items: list[ItemPedido]
+
+
+class Reposicion(BaseModel):
+    puerta: str
+    producto_id: int
+    cantidad: int
+    nota: str = ""
 
 
 def crear_app(cfg: Config | None = None) -> FastAPI:
@@ -43,11 +55,22 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
     equipos = {pid: ShellyPlus1(bus, p) for pid, p in cfg.puertas.items()}
     celular = FuenteCelular(cfg.datos)
     fuente = celular if cfg.fuente_fotos == "celular" else FuenteCarpeta(cfg.datos)
-    registro = RegistroPedidos(cfg.datos)
-    flujo = Flujo(cfg, equipos, crear_pasarela(cfg.pago), fuente, crear_verificador(cfg.verificador), registro)
+    db = None
+    if cfg.registro == "mysql":
+        from .db import BaseDatos, CatalogoMySQL, RegistroMySQL
+        db = BaseDatos(cfg)
+        registro, catalogo = RegistroMySQL(db), CatalogoMySQL(db)
+    else:
+        registro, catalogo = RegistroArchivo(cfg.datos), CatalogoMemoria(cfg.archivo_productos)
+    flujo = Flujo(cfg, equipos, crear_pasarela(cfg.pago), fuente, crear_verificador(cfg.verificador), registro, catalogo)
 
     @asynccontextmanager
     async def vida(_app):
+        if db is not None:
+            db.migrar()
+            db.sincronizar_puertas()
+            if cfg.cargar_ejemplo:
+                db.cargar_ejemplo(cfg.archivo_productos)
         await bus.iniciar()
         for e in equipos.values():
             await e.refrescar()
@@ -76,6 +99,10 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
     async def _puertas():
         return [e.estado() | {"camara": cfg.puertas[pid].camara} for pid, e in equipos.items()]
 
+    @app.get("/api/sistema")
+    async def _sistema():
+        return {"registro": cfg.registro, "pago": cfg.pago, "verificador": cfg.verificador, "fotos": cfg.fuente_fotos}
+
     @app.get("/api/camaras")
     async def _camaras():
         return sorted({p.camara for p in cfg.puertas.values()})
@@ -83,12 +110,35 @@ def crear_app(cfg: Config | None = None) -> FastAPI:
     @app.post("/api/pedidos")
     async def _nuevo(datos: NuevoPedido):
         try:
-            p = flujo.iniciar(Pedido(datos.puerta, datos.productos, datos.monto))
+            if datos.puerta not in cfg.puertas:
+                raise KeyError(datos.puerta)
+            items = catalogo.preparar(datos.puerta, [i.model_dump() for i in datos.items])
+            p = flujo.iniciar(Pedido(datos.puerta, items))
+        except ErrorCatalogo as e:
+            raise HTTPException(422, str(e))
         except KeyError:
             raise HTTPException(404, "Puerta desconocida")
         except PuertaOcupada:
             raise HTTPException(409, "Esa puerta tiene una compra en curso")
         return p.a_dict()
+
+    @app.get("/api/productos")
+    async def _productos(puerta: str):
+        if puerta not in cfg.puertas:
+            raise HTTPException(404, "Puerta desconocida")
+        return catalogo.listar(puerta)
+
+    @app.post("/api/stock")
+    async def _reponer(datos: Reposicion):
+        if datos.puerta not in cfg.puertas:
+            raise HTTPException(404, "Puerta desconocida")
+        if not -1000 <= datos.cantidad <= 1000 or datos.cantidad == 0:
+            raise HTTPException(422, "Cantidad inválida")
+        try:
+            queda = catalogo.reponer(datos.puerta, datos.producto_id, datos.cantidad, datos.nota)
+        except Exception as e:  # producto inexistente (clave foránea) u otro error de datos
+            raise HTTPException(422, f"No se pudo reponer: {e.__class__.__name__}")
+        return {"puerta": datos.puerta, "producto_id": datos.producto_id, "stock": queda}
 
     @app.get("/api/pedidos")
     async def _pedidos(n: int = 20):

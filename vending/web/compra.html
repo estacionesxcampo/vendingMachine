@@ -24,21 +24,28 @@
   .eventos { font-size:13px; color:var(--sub); margin-top:6px; }
   .fotos img { height:90px; border-radius:6px; margin:6px 6px 0 0; }
   #err { color:var(--bad); margin-top:8px; }
+  select#puerta { max-width:320px; }
+  .productos { margin-top:12px; }
+  .prod { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .prod .nom { font-weight:600; } .prod .det { font-size:13px; color:var(--sub); }
+  .cant { display:flex; align-items:center; gap:6px; }
+  .cant button { margin:0; padding:6px 12px; min-width:40px; }
+  .cant span { min-width:24px; text-align:center; font-weight:700; }
+  button.sec { background:transparent; color:var(--btn); border:1px solid var(--btn); padding:4px 8px; font-size:13px; margin:4px 0 0; }
+  .total { margin-top:12px; font-size:17px; }
 </style>
 </head>
 <body>
 <h1>Laboratorio de compras</h1>
-<p class="sub">Pago simulado. Al confirmar, se cobra, se pide la foto de antes, se libera la cerradura y se espera que el huésped abra y cierre.</p>
+<p class="sub">Pago simulado. Al confirmar, se cobra, se descuenta el stock, se pide la foto de antes, se libera la cerradura y se espera que el huésped abra y cierre. <span id="modo"></span></p>
 
 <div class="card"><h2>Puertas</h2><div class="puertas" id="puertas">…</div></div>
 
 <div class="card">
   <h2>Nueva compra</h2>
-  <div class="fila">
-    <div><label for="puerta">Puerta</label><select id="puerta"></select></div>
-    <div><label for="productos">Productos (separados por coma)</label><input id="productos" value="Coca-Cola 500 ml"></div>
-    <div><label for="monto">Monto (Gs.)</label><input id="monto" type="number" value="10000"></div>
-  </div>
+  <label for="puerta">Puerta</label><select id="puerta"></select>
+  <div id="productos" class="productos"></div>
+  <div class="total">Total: <strong id="total">Gs. 0</strong></div>
   <button id="comprar">Pagar (simulado) y abrir</button>
   <div id="err"></div>
 </div>
@@ -59,7 +66,12 @@ async function cargar() {
     if (rp.status === 401) { $('puertas').innerHTML = '<span class="bad">Token inválido: abrí la página con ?token=...</span>'; return; }
     const puertas = await rp.json();
     $('puertas').innerHTML = puertas.map(p => `<span class="pill ${p.en_linea ? '' : 'bad'}">${esc(p.nombre)}: ${p.en_linea ? '' : 'sin conexión · '}${p.abierta == null ? '¿?' : p.abierta ? '🚪 abierta' : 'cerrada'} · ${p.cerradura_liberada ? '🔓' : '🔒'}</span>`).join('');
-    if (primera) { $('puerta').innerHTML = puertas.map(p => `<option value="${esc(p.puerta)}">${esc(p.nombre)}</option>`).join(''); primera = false; }
+    if (primera) {
+      $('puerta').innerHTML = puertas.map(p => `<option value="${esc(p.puerta)}">${esc(p.nombre)}</option>`).join('');
+      $('puerta').onchange = () => { carrito = {}; cargarProductos(); };
+      primera = false; cargarProductos();
+      api('api/sistema').then(r => r.json()).then(s => $('modo').textContent = `Registro: ${s.registro}.`).catch(() => {});
+    }
     const pedidos = await (await api('api/pedidos?n=10')).json();
     $('pedidos').innerHTML = pedidos.length ? pedidos.map(pedido).join('') : '<span class="sub">Todavía no hay pedidos.</span>';
   } catch (e) {}
@@ -76,13 +88,40 @@ function pedido(p) {
     <div class="eventos">${ev}</div><div class="fotos">${fotos}</div></div>`;
 }
 
+let productos = [], carrito = {};
+const gs = n => 'Gs. ' + Number(n).toLocaleString('es-PY');
+
+async function cargarProductos() {
+  try { productos = await (await api('api/productos?puerta=' + encodeURIComponent($('puerta').value))).json(); }
+  catch (e) { productos = []; }
+  pintarProductos();
+}
+function pintarProductos() {
+  $('productos').innerHTML = productos.length ? productos.map(p => {
+    const c = carrito[p.producto_id] || 0;
+    return `<div class="prod"><div><div class="nom">${esc(p.nombre)}</div>
+      <div class="det">${gs(p.precio_gs)} · stock ${p.stock}${p.minimo != null && p.stock <= p.minimo ? ' · <span class="warn">reponer</span>' : ''}</div>
+      <button class="sec" onclick="reponer(${p.producto_id})">Reponer +10</button></div>
+      <div class="cant"><button onclick="sumar(${p.producto_id},-1)" aria-label="Quitar">−</button><span>${c}</span>
+      <button onclick="sumar(${p.producto_id},1)" aria-label="Agregar" ${c >= p.stock ? 'disabled' : ''}>+</button></div></div>`;
+  }).join('') : '<p class="sub">Esta puerta no tiene productos cargados.</p>';
+  $('total').textContent = gs(productos.reduce((t, p) => t + (carrito[p.producto_id] || 0) * p.precio_gs, 0));
+}
+function sumar(id, d) { carrito[id] = Math.max(0, (carrito[id] || 0) + d); pintarProductos(); }
+async function reponer(id) {
+  await api('api/stock', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({puerta: $('puerta').value, producto_id: id, cantidad: 10, nota: 'laboratorio'})});
+  cargarProductos();
+}
+
 $('comprar').onclick = async () => {
   $('err').textContent = '';
-  const body = {puerta: $('puerta').value, monto: Number($('monto').value) || 0,
-                productos: $('productos').value.split(',').map(s => s.trim()).filter(Boolean)};
-  const r = await api('api/pedidos', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  if (!r.ok) $('err').textContent = (await r.json()).detail || 'Error';
-  cargar();
+  const items = Object.entries(carrito).filter(([, c]) => c > 0).map(([id, c]) => ({producto_id: Number(id), cantidad: c}));
+  if (!items.length) { $('err').textContent = 'Elegí al menos un producto.'; return; }
+  const r = await api('api/pedidos', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({puerta: $('puerta').value, items})});
+  if (!r.ok) { $('err').textContent = (await r.json()).detail || 'Error'; return; }
+  carrito = {}; cargarProductos(); cargar();
 };
 cargar(); setInterval(cargar, 1500);
 </script>

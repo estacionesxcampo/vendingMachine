@@ -3,7 +3,7 @@
   pago -> foto antes -> liberar cerradura -> esperar apertura -> trabar
        -> esperar cierre -> foto después -> verificación -> fin
 
-Sólo usa interfaces (Pasarela, Cerradura/SensorPuerta, FuenteFotos, Verificador),
+Sólo usa interfaces (Pasarela, Cerradura/SensorPuerta, FuenteFotos, Verificador, Catalogo, Registro),
 así que funciona igual con equipos simulados o reales.
 """
 from __future__ import annotations
@@ -14,11 +14,12 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .camara import FuenteFotos
+from .catalogo import Catalogo, ErrorCatalogo
 from .config import Config
 from .hardware import ShellyPlus1
 from .mqtt_bus import ErrorRPC
 from .pagos import Pasarela
-from .pedidos import Pedido, RegistroPedidos
+from .pedidos import Pedido, Registro
 from .verificacion import Verificador
 
 log = logging.getLogger(__name__)
@@ -30,13 +31,14 @@ class PuertaOcupada(Exception):
 
 class Flujo:
     def __init__(self, cfg: Config, puertas: dict[str, ShellyPlus1], pasarela: Pasarela,
-                 fotos: FuenteFotos, verificador: Verificador, registro: RegistroPedidos):
+                 fotos: FuenteFotos, verificador: Verificador, registro: Registro, catalogo: Catalogo):
         self.cfg = cfg
         self.puertas = puertas
         self.pasarela = pasarela
         self.fotos = fotos
         self.verificador = verificador
         self.registro = registro
+        self.catalogo = catalogo
         self._ocupada: dict[str, asyncio.Lock] = {pid: asyncio.Lock() for pid in puertas}
 
     def _rel(self, ruta: Path | None) -> str | None:
@@ -53,8 +55,8 @@ class Flujo:
             raise KeyError(pedido.puerta)
         if self._ocupada[pedido.puerta].locked():
             raise PuertaOcupada(pedido.puerta)
+        pedido._al_cambiar = self._guardar
         pedido.evento("nuevo")
-        self.registro.guardar(pedido)
         asyncio.ensure_future(self._correr(pedido))
         return pedido
 
@@ -62,15 +64,33 @@ class Flujo:
         async with self._ocupada[p.puerta]:
             try:
                 await self._pasos(p)
-            except ErrorRPC as e:
-                log.exception("pedido %s", p.id)
-                p.alerta = str(e)
-                p.evento("error", f"Sin respuesta del equipo: {e}")
             except Exception as e:  # noqa: BLE001
                 log.exception("pedido %s", p.id)
-                p.evento("error", repr(e))
+                detalle = f"Sin respuesta del equipo: {e}" if isinstance(e, ErrorRPC) else repr(e)
+                p.alerta = str(e)[:250]
+                # Si ya se cobró pero la puerta nunca se abrió, el cliente no se llevó nada: se anula.
+                if p.pago_ref and not any(ev["estado"] == "abierta" for ev in p.eventos):
+                    try:
+                        await self._anular(p, detalle, devolver_stock=True)
+                        detalle += "; se anula el cobro y vuelve el stock"
+                    except Exception:  # noqa: BLE001
+                        log.exception("No se pudo anular el pedido %s", p.id)
+                        detalle += "; NO se pudo anular, revisar a mano"
+                p.evento("error", detalle)
             finally:
-                self.registro.guardar(p)
+                self._guardar(p)
+
+    def _guardar(self, p: Pedido) -> None:
+        try:
+            self.registro.guardar(p)
+        except Exception:  # noqa: BLE001  (que una falla de la base no deje una puerta trabada a mitad de compra)
+            log.exception("No se pudo guardar el pedido %s", p.id)
+
+    async def _anular(self, p: Pedido, motivo: str, devolver_stock: bool) -> None:
+        await self.pasarela.anular(p)
+        self.registro.registrar_pago(p, self.cfg.pago, "anulacion", True, p.pago_ref, motivo)
+        if devolver_stock:
+            self.catalogo.devolver(p)
 
     async def _pasos(self, p: Pedido) -> None:
         cfg = self.cfg
@@ -80,10 +100,17 @@ class Flujo:
         # 1. Pago
         p.evento("cobrando")
         pago = await self.pasarela.cobrar(p)
+        self.registro.registrar_pago(p, cfg.pago, "cobro", pago.aprobado, pago.referencia or None, pago.detalle)
         if not pago.aprobado:
             p.evento("pago_rechazado", pago.detalle)
             return
         p.pago_ref = pago.referencia
+        try:
+            self.catalogo.descontar(p)      # el stock baja recién con el pago aprobado
+        except ErrorCatalogo as e:
+            await self._anular(p, str(e), devolver_stock=False)
+            p.evento("error", f"{e}; se anula el cobro")
+            return
         p.evento("pagado", pago.referencia)
 
         # 2. Foto de antes (opcional; si no llega, se sigue igual)
@@ -100,8 +127,8 @@ class Flujo:
         # 4. Esperar que abra
         if not await equipo.esperar(abierta=True, segundos=cfg.espera_apertura):
             await equipo.trabar()
-            await self.pasarela.anular(p)
-            p.evento("no_abrio", "El cliente no abrió la puerta a tiempo; se anula el cobro")
+            await self._anular(p, "No abrió la puerta", devolver_stock=True)
+            p.evento("no_abrio", "El cliente no abrió la puerta a tiempo; se anula el cobro y vuelve el stock")
             return
         p.evento("abierta")
         # Con la puerta abierta ya se puede volver a energizar el imán: traba sola al cerrar.

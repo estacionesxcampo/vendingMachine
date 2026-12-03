@@ -62,12 +62,21 @@ def main() -> int:
     paso(all(p["en_linea"] for p in puertas), f"Shelly en línea: {[p['puerta'] for p in puertas]}")
     paso(all(p["abierta"] is False for p in puertas), "todas las puertas empiezan cerradas")
 
-    print("Caso 1: compra normal en el visicooler")
-    p = app.post("/api/pedidos", json={"puerta": "visicooler", "productos": ["Coca-Cola 500 ml"], "monto": 10000}).json()
+    def stock(puerta, pid):
+        return next(x["stock"] for x in app.get("/api/productos", params={"puerta": puerta}).json() if x["producto_id"] == pid)
+
+    print(f"Registro: {app.get('/api/sistema').json()['registro']}")
+    print("Caso 1: compra normal en el visicooler (2 unidades)")
+    prod = app.get("/api/productos", params={"puerta": "visicooler"}).json()[0]
+    antes_stock = stock("visicooler", prod["producto_id"])
+    r = app.post("/api/pedidos", json={"puerta": "visicooler", "items": [{"producto_id": prod["producto_id"], "cantidad": 99}]})
+    paso(r.status_code == 422, "pedir más de lo que hay en stock se rechaza")
+    p = app.post("/api/pedidos", json={"puerta": "visicooler", "items": [{"producto_id": prod["producto_id"], "cantidad": 2}]}).json()
+    paso(p["monto"] == 2 * prod["precio_gs"], f"el monto sale del precio de la base: Gs. {p['monto']}")
     pid = p["id"]
     paso(bool(subir_foto("cam-visicooler")), "foto de ANTES subida")
     paso(bool(esperar(lambda: sim.get("/api/estado").json()[0]["cerradura_liberada"])), "cerradura liberada")
-    paso(app.post("/api/pedidos", json={"puerta": "visicooler"}).status_code == 409, "segunda compra en la misma puerta se rechaza (ocupada)")
+    paso(app.post("/api/pedidos", json={"puerta": "visicooler", "items": [{"producto_id": prod["producto_id"]}]}).status_code == 409, "segunda compra en la misma puerta se rechaza (ocupada)")
     sim.post("/api/puerta/visicooler/abrir")
     paso(bool(esperar(lambda: "abierta" in [e["estado"] for e in estado(pid)["eventos"]])), "el sistema vio la puerta ABIERTA")
     paso(bool(esperar(lambda: not sim.get("/api/estado").json()[0]["cerradura_liberada"], 5)), "se volvió a trabar (imán energizado) con la puerta abierta")
@@ -79,13 +88,20 @@ def main() -> int:
         paso(bool(fin["foto_antes"] and fin["foto_despues"]), "el pedido tiene las dos fotos")
         r = app.get(f"/fotos/{fin['foto_despues']}")
         paso(r.status_code == 200 and r.content == JPG, "la foto se puede ver desde la web")
+    paso(stock("visicooler", prod["producto_id"]) == antes_stock - 2, "el stock bajó 2 unidades")
+    paso(any(x["id"] == pid and x["estado"] == "completado" for x in app.get("/api/pedidos").json()), "el pedido aparece en el historial")
 
     print("Caso 2: el cliente paga pero nunca abre (armario)")
-    p = app.post("/api/pedidos", json={"puerta": "armario", "productos": ["Papas"], "monto": 8000}).json()
+    snack = app.get("/api/productos", params={"puerta": "armario"}).json()[0]
+    antes_snack = stock("armario", snack["producto_id"])
+    p = app.post("/api/pedidos", json={"puerta": "armario", "items": [{"producto_id": snack["producto_id"]}]}).json()
     subir_foto("cam-balcon")
     fin = esperar(lambda: (d := estado(p["id"]))["terminado"] and d, int(os.environ.get("ESPERA_APERTURA", "30")) + 10)
     paso(bool(fin) and fin["estado"] == "no_abrio", f"pedido terminado: {fin and fin['estado']}")
     paso(not sim.get("/api/estado").json()[1]["cerradura_liberada"], "la cerradura quedó trabada")
+    paso(stock("armario", snack["producto_id"]) == antes_snack, "el stock volvió (no se llevó nada)")
+    paso(app.post("/api/pedidos", json={"puerta": "armario", "items": [{"producto_id": prod["producto_id"]}]}).status_code == 422,
+         "no se puede comprar en una puerta un producto de otra")
 
     print("Caso 3: seguridad")
     paso(httpx.get(a.app + "/api/pedidos").status_code == 401, "sin token no se accede a la API")

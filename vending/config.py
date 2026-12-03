@@ -70,6 +70,16 @@ class Config:
     fuente_fotos: str = os.environ.get("FUENTE_FOTOS", "celular")   # celular | carpeta
     verificador: str = os.environ.get("VERIFICADOR", "simulado")    # simulado | (ia, más adelante)
     pago: str = os.environ.get("PAGO", "simulado")                   # simulado | (bancard, al final)
+    registro: str = os.environ.get("REGISTRO", "archivo")            # archivo | mysql
+
+    # MySQL (base y usuario propios de la expendedora)
+    mysql_host: str = os.environ.get("MYSQL_HOST", "127.0.0.1")
+    mysql_puerto: int = int(os.environ.get("MYSQL_PUERTO", "3306"))
+    mysql_base: str = os.environ.get("MYSQL_BASE", "vending")
+    mysql_usuario: str = os.environ.get("MYSQL_USUARIO", "vending")
+    mysql_clave: str = os.environ.get("MYSQL_CLAVE", "")
+    cargar_ejemplo: bool = _bool("CARGAR_EJEMPLO", True)   # productos de ejemplo si la base está vacía
+    archivo_productos: Path = Path(os.environ.get("PRODUCTOS_JSON", str(RAIZ / "config" / "productos_ejemplo.json")))
 
     puertas: dict[str, Puerta] = field(default_factory=dict)
 
