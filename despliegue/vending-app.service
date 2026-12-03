@@ -1,0 +1,21 @@
+[Unit]
+Description=Expendedora - app principal
+After=network-online.target @BROKER@
+Wants=@BROKER@
+
+[Service]
+User=vending
+Group=vending
+WorkingDirectory=/opt/vending
+EnvironmentFile=/etc/vending.env
+Environment=APP_HOST=127.0.0.1 APP_PUERTO=8100 PYTHONUNBUFFERED=1
+ExecStart=/opt/vending/.venv/bin/python -m vending.app
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vending
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

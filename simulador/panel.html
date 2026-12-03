@@ -27,8 +27,10 @@
 <p class="sub">Cada tarjeta es un Shelly Plus 1 simulado. Abrí y cerrá la puerta como lo haría el huésped.</p>
 <div class="grid" id="grid"></div>
 <script>
+const token = new URLSearchParams(location.search).get('token') || '';
+const q = 'token=' + encodeURIComponent(token);
 async function accion(pid, a) {
-  await fetch(`api/puerta/${pid}/${a}`, {method:'POST'});
+  await fetch(`api/puerta/${pid}/${a}?${q}`, {method:'POST'});
   cargar();
 }
 function tarjeta(s) {
@@ -47,7 +49,8 @@ function tarjeta(s) {
 }
 async function cargar() {
   try {
-    const r = await fetch('api/estado');
+    const r = await fetch('api/estado?' + q);
+    if (r.status === 401) { document.getElementById('grid').innerHTML = '<p>Token inválido: abrí el panel con ?token=...</p>'; return; }
     document.getElementById('grid').innerHTML = (await r.json()).map(tarjeta).join('');
   } catch (e) {}
 }

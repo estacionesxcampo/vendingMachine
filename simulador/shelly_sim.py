@@ -7,7 +7,7 @@ Imita lo que hace el Shelly real por MQTT (API Gen2):
   - Publica "<prefijo>/online" = true (retenido) y deja como testamento "false".
 
 Cada Shelly simulado usa su propia conexión MQTT, igual que el equipo real.
-Uso:  python -m simulador.shelly_sim   (panel en http://<pc>:8101)
+Uso:  python -m simulador.shelly_sim   (panel en http://<pc>:8101/?token=<TOKEN_LAB>)
 """
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from pathlib import Path
 
 import paho.mqtt.client as mqtt
 import uvicorn
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from vending.config import Config, Puerta
 
@@ -164,6 +164,14 @@ def crear_app(cfg: Config) -> FastAPI:
     sims: dict[str, ShellySimulado] = {}
     panel = (Path(__file__).parent / "panel.html").read_text(encoding="utf-8")
 
+    @app.middleware("http")
+    async def _token(request: Request, call_next):
+        if request.url.path.startswith("/api"):
+            tok = request.headers.get("x-token") or request.query_params.get("token")
+            if tok != cfg.token_lab:
+                return JSONResponse({"detail": "token inválido"}, status_code=401)
+        return await call_next(request)
+
     @app.on_event("startup")
     async def _inicio():
         loop = asyncio.get_running_loop()
@@ -205,7 +213,7 @@ def crear_app(cfg: Config) -> FastAPI:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     cfg = Config()
-    uvicorn.run(crear_app(cfg), host=os.environ.get("SIM_HOST", "0.0.0.0"), port=int(os.environ.get("SIM_PUERTO", "8101")))
+    uvicorn.run(crear_app(cfg), host=os.environ.get("SIM_HOST", "127.0.0.1"), port=int(os.environ.get("SIM_PUERTO", "8101")))
 
 
 if __name__ == "__main__":

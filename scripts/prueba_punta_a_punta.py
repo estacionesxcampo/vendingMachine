@@ -39,7 +39,7 @@ def main() -> int:
     ap.add_argument("--token", default=os.environ.get("TOKEN_LAB", "cambiar-esto"))
     a = ap.parse_args()
     app = httpx.Client(base_url=a.app, headers={"x-token": a.token}, timeout=10)
-    sim = httpx.Client(base_url=a.sim, timeout=10)
+    sim = httpx.Client(base_url=a.sim, headers={"x-token": a.token}, timeout=10)
     fallas = 0
 
     def paso(ok: bool, texto: str):

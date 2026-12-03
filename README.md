@@ -43,7 +43,7 @@ El script muestra tres enlaces:
 - **Compras** (`:8100/?token=...`): se elige puerta y productos y se "paga".
 - **Celular** (`:8100/camara?token=...`): abrirlo en el celular conectado a la misma wifi.
   Cuando el sistema pide una foto aparece el aviso; se toca **Sacar foto**.
-- **Simulador** (`:8101/`): botones para abrir y cerrar cada puerta y para simular un corte de internet.
+- **Simulador** (`:8101/?token=...`): botones para abrir y cerrar cada puerta y para simular un corte de internet.
 
 Prueba automática de todo el flujo (con el laboratorio corriendo):
 
@@ -63,6 +63,31 @@ python scripts/prueba_punta_a_punta.py
 Casos para probar: no abrir la puerta (queda `no_abrio`), dejarla abierta más de
 `ESPERA_CIERRE`, cortar internet del Shelly, `PAGO_SIMULADO=rechazar`,
 `VERIFICACION_SIMULADA=revisar`.
+
+## Instalar en el servidor (EC2)
+
+Queda al lado de lo que ya corre, sin tocarlo: subdominio propio, código en `/opt/vending`,
+usuario `vending`, servicios que escuchan sólo en `127.0.0.1`, y un VirtualHost de Apache aparte.
+No abre puertos nuevos (el MQTT para los Shelly reales se habilita más adelante).
+
+1. Crear el registro DNS tipo A del subdominio (p. ej. `vending.tudominio.com`) con la IP del EC2.
+2. En el EC2, bajar el repo (es privado: hace falta una *deploy key* de sólo lectura o un token de GitHub):
+   ```bash
+   git clone git@github.com:estacionesxcampo/vendingMachine.git ~/vendingMachine
+   cd ~/vendingMachine
+   sudo ./despliegue/instalar.sh vending.tudominio.com
+   ```
+3. El script imprime los enlaces de Compras, Celular y Simulador (con el token). La configuración queda en `/etc/vending.env`.
+
+Lo que hace el script, en orden: instala Python 3.10+ y Mosquitto si faltan, copia el código,
+crea el entorno Python, genera `/etc/vending.env` con un token al azar (sólo la primera vez),
+deja Mosquitto escuchando en `127.0.0.1:1883`, instala los servicios `vending-app` y `vending-sim`,
+**respalda la configuración de Apache** en `/root/respaldo-apache-<fecha>.tgz`, agrega el VirtualHost,
+corre `apachectl configtest` (si falla, deshace y no recarga), recarga Apache y pide el certificado con certbot.
+
+Para actualizar: `git pull && sudo ./despliegue/instalar.sh vending.tudominio.com` (se puede correr las veces que haga falta).
+Para quitarlo: `sudo systemctl disable --now vending-app vending-sim`, `sudo a2dissite vending` (o borrar
+`/etc/httpd/conf.d/vending.conf`) y recargar Apache.
 
 ## Cuando llegue el Shelly real
 
@@ -89,6 +114,7 @@ vending/
   web/                 compra.html, camara.html
 simulador/             Shelly Plus 1 simulado + panel
 scripts/               laboratorio.sh, broker_dev.py, prueba_punta_a_punta.py
+despliegue/            instalar.sh, Apache, Mosquitto y servicios systemd para el EC2
 config/puertas.json    puertas, prefijos MQTT de cada Shelly y cámara asociada
 ```
 

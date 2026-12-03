@@ -1,0 +1,18 @@
+[Unit]
+Description=Expendedora - broker MQTT de Python (sólo si no hay Mosquitto)
+After=network-online.target
+
+[Service]
+User=vending
+Group=vending
+WorkingDirectory=/opt/vending
+Environment=BROKER_BIND=127.0.0.1:1883 PYTHONUNBUFFERED=1
+ExecStart=/opt/vending/.venv/bin/python scripts/broker_dev.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -3,7 +3,7 @@
 # Ctrl+C para cortar todo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export APP_HOST="${APP_HOST:-0.0.0.0}"   # para que el celular de la misma wifi pueda entrar
+export APP_HOST="${APP_HOST:-0.0.0.0}" SIM_HOST="${SIM_HOST:-0.0.0.0}"   # para que el celular de la misma wifi pueda entrar
 
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null' EXIT
@@ -23,6 +23,6 @@ TOKEN=$(grep -E '^TOKEN_LAB=' .env 2>/dev/null | cut -d= -f2 || true)
 echo
 echo "  Compras:     http://${IP:-localhost}:8100/?token=${TOKEN:-cambiar-esto}"
 echo "  Celular:     http://${IP:-localhost}:8100/camara?token=${TOKEN:-cambiar-esto}"
-echo "  Simulador:   http://${IP:-localhost}:8101/"
+echo "  Simulador:   http://${IP:-localhost}:8101/?token=${TOKEN:-cambiar-esto}"
 echo
 wait

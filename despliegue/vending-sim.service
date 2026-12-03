@@ -1,0 +1,20 @@
+[Unit]
+Description=Expendedora - simulador de Shelly (laboratorio)
+After=network-online.target @BROKER@
+Wants=@BROKER@
+
+[Service]
+User=vending
+Group=vending
+WorkingDirectory=/opt/vending
+EnvironmentFile=/etc/vending.env
+Environment=SIM_HOST=127.0.0.1 SIM_PUERTO=8101 PYTHONUNBUFFERED=1
+ExecStart=/opt/vending/.venv/bin/python -m simulador.shelly_sim
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
