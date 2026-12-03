@@ -36,8 +36,11 @@ paso "Sistema: $FAMILIA, Apache: $APACHE_SVC"
 # ---------- Paquetes ----------
 paso "Paquetes del sistema"
 if [[ $FAMILIA == debian ]]; then
-  apt-get update -qq
-  apt-get install -y -qq python3 python3-venv python3-pip rsync mosquitto >/dev/null || true
+  # Un repositorio ajeno roto (PPA, Grafana, etc.) no debe frenar la instalación.
+  apt-get update -qq || apt-get update -qq --allow-releaseinfo-change \
+    || echo "   AVISO: apt-get update tuvo errores en otros repositorios; se sigue con lo que hay."
+  apt-get install -y -qq python3 python3-venv python3-pip rsync curl >/dev/null
+  apt-get install -y -qq mosquitto >/dev/null || echo "   (no se pudo instalar Mosquitto: se usa el broker de Python)"
 else
   dnf install -y -q python3 python3-pip rsync >/dev/null
   dnf install -y -q mosquitto >/dev/null 2>&1 || echo "   (Mosquitto no está en los repositorios: se usa el broker de Python)"
