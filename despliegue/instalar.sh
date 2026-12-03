@@ -5,10 +5,10 @@
 #
 # Qué hace:
 #   - Usuario "vending", código en /opt/vending, datos en /var/lib/vending, entorno Python propio.
-#   - Broker MQTT (Mosquitto, o el broker de Python si la distro no trae Mosquitto) sólo en 127.0.0.1.
+#   - Broker MQTT propio (servicio vending-broker) sólo en 127.0.0.1:1884. No toca Mosquitto ni el 1883.
 #   - Servicios systemd: vending-app (127.0.0.1:8100) y vending-sim (127.0.0.1:8101).
 #   - VirtualHost de Apache en un archivo aparte para el subdominio, con SSL por certbot.
-# Qué NO hace: no toca otros VirtualHost, ni MySQL, ni abre puertos nuevos.
+# Qué NO hace: no toca otros VirtualHost, ni MySQL, ni Mosquitto, ni abre puertos nuevos.
 # Antes de recargar Apache respalda su configuración y corre configtest; si falla, deshace y sale.
 set -euo pipefail
 
@@ -40,10 +40,8 @@ if [[ $FAMILIA == debian ]]; then
   apt-get update -qq || apt-get update -qq --allow-releaseinfo-change \
     || echo "   AVISO: apt-get update tuvo errores en otros repositorios; se sigue con lo que hay."
   apt-get install -y -qq python3 python3-venv python3-pip rsync curl >/dev/null
-  apt-get install -y -qq mosquitto >/dev/null || echo "   (no se pudo instalar Mosquitto: se usa el broker de Python)"
 else
   dnf install -y -q python3 python3-pip rsync >/dev/null
-  dnf install -y -q mosquitto >/dev/null 2>&1 || echo "   (Mosquitto no está en los repositorios: se usa el broker de Python)"
 fi
 # Hace falta Python 3.10+. Amazon Linux 2023 trae 3.9 como python3, pero ofrece python3.11.
 py_ok() { command -v "$1" >/dev/null && "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; }
@@ -82,19 +80,25 @@ else
 fi
 TOKEN=$(grep -E '^TOKEN_LAB=' $ENVF | cut -d= -f2)
 
-# ---------- Broker MQTT ----------
-paso "Broker MQTT (sólo 127.0.0.1:1883)"
-if command -v mosquitto >/dev/null; then
-  mkdir -p /etc/mosquitto/conf.d
-  install -m 644 "$DESTINO/despliegue/mosquitto-vending.conf" /etc/mosquitto/conf.d/vending.conf
-  systemctl enable --now mosquitto
-  systemctl restart mosquitto
-  BROKER_UNIT=mosquitto.service
-  systemctl disable --now vending-broker 2>/dev/null || true
-else
-  install -m 644 "$DESTINO/despliegue/vending-broker.service" /etc/systemd/system/
-  BROKER_UNIT=vending-broker.service
+# ---------- Broker MQTT propio ----------
+# La expendedora usa su PROPIO broker en 127.0.0.1:$PUERTO_MQTT. Nunca toca el Mosquitto
+# del sistema ni el puerto 1883, que pueden estar en uso por otros productos del servidor.
+PUERTO_MQTT=1884
+paso "Broker MQTT propio (sólo 127.0.0.1:$PUERTO_MQTT)"
+# Limpieza de una versión anterior de este script que agregaba un archivo al Mosquitto del sistema.
+if [[ -f /etc/mosquitto/conf.d/vending.conf ]]; then
+  rm -f /etc/mosquitto/conf.d/vending.conf
+  echo "   Se quitó /etc/mosquitto/conf.d/vending.conf (de una instalación anterior)."
+  systemctl is-enabled --quiet mosquitto 2>/dev/null && { systemctl restart mosquitto || true; }
 fi
+if ! systemctl is-active --quiet vending-broker 2>/dev/null \
+   && (exec 3<>/dev/tcp/127.0.0.1/$PUERTO_MQTT) 2>/dev/null; then
+  echo "El puerto $PUERTO_MQTT ya lo usa otro programa. Avisar antes de seguir."; exit 1
+fi
+grep -q '^MQTT_PORT=' $ENVF && sed -i "s/^MQTT_PORT=.*/MQTT_PORT=$PUERTO_MQTT/" $ENVF || echo "MQTT_PORT=$PUERTO_MQTT" >> $ENVF
+sed -i "s/^MQTT_HOST=.*/MQTT_HOST=127.0.0.1/" $ENVF
+install -m 644 "$DESTINO/despliegue/vending-broker.service" /etc/systemd/system/
+BROKER_UNIT=vending-broker.service
 
 # ---------- Servicios ----------
 paso "Servicios systemd"
@@ -102,7 +106,8 @@ for u in vending-app vending-sim; do
   sed "s/@BROKER@/$BROKER_UNIT/" "$DESTINO/despliegue/$u.service" > /etc/systemd/system/$u.service
 done
 systemctl daemon-reload
-[[ $BROKER_UNIT == vending-broker.service ]] && systemctl enable --now vending-broker
+systemctl enable vending-broker
+systemctl restart vending-broker
 systemctl enable vending-app vending-sim
 systemctl restart vending-sim vending-app
 sleep 3

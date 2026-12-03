@@ -79,19 +79,19 @@ No abre puertos nuevos (el MQTT para los Shelly reales se habilita más adelante
    ```
 3. El script imprime los enlaces de Compras, Celular y Simulador (con el token). La configuración queda en `/etc/vending.env`.
 
-Lo que hace el script, en orden: instala Python 3.10+ y Mosquitto si faltan, copia el código,
+Lo que hace el script, en orden: instala Python 3.10+ si falta, copia el código,
 crea el entorno Python, genera `/etc/vending.env` con un token al azar (sólo la primera vez),
-deja Mosquitto escuchando en `127.0.0.1:1883`, instala los servicios `vending-app` y `vending-sim`,
+levanta un broker MQTT propio (`vending-broker`, sólo `127.0.0.1:1884`; **no toca el Mosquitto del sistema** que usa lavarropas), instala los servicios `vending-app` y `vending-sim`,
 **respalda la configuración de Apache** en `/root/respaldo-apache-<fecha>.tgz`, agrega el VirtualHost,
 corre `apachectl configtest` (si falla, deshace y no recarga), recarga Apache y pide el certificado con certbot.
 
 Para actualizar: `git pull && sudo ./despliegue/instalar.sh vending.tudominio.com` (se puede correr las veces que haga falta).
-Para quitarlo: `sudo systemctl disable --now vending-app vending-sim`, `sudo a2dissite vending` (o borrar
+Para quitarlo: `sudo systemctl disable --now vending-app vending-sim vending-broker`, `sudo a2dissite vending` (o borrar
 `/etc/httpd/conf.d/vending.conf`) y recargar Apache.
 
 ## Cuando llegue el Shelly real
 
-1. Mosquitto en el EC2 con usuario y TLS (puerto 8883); en `.env`: `MQTT_HOST`, `MQTT_PORT=8883`, `MQTT_TLS=1`, usuario y clave.
+1. Una instancia de Mosquitto **propia de la expendedora** (unit y config aparte, nunca la del sistema que usa lavarropas) con usuario y TLS en el puerto 8883; en `/etc/vending.env`: `MQTT_HOST`, `MQTT_PORT=8883`, `MQTT_TLS=1`, usuario y clave.
 2. En la web del Shelly: *Settings → MQTT*: activar, servidor `tu-dominio:8883`, usuario/clave,
    **MQTT prefix** = el de `config/puertas.json` (p. ej. `shelly-visicooler`),
    activar *RPC over MQTT* y *Generic status update over MQTT*, SSL activado.
@@ -114,7 +114,7 @@ vending/
   web/                 compra.html, camara.html
 simulador/             Shelly Plus 1 simulado + panel
 scripts/               laboratorio.sh, broker_dev.py, prueba_punta_a_punta.py
-despliegue/            instalar.sh, Apache, Mosquitto y servicios systemd para el EC2
+despliegue/            instalar.sh, Apache y servicios systemd para el EC2
 config/puertas.json    puertas, prefijos MQTT de cada Shelly y cámara asociada
 ```
 
