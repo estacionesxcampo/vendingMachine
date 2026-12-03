@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de puertas</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --txt:#1c2330; --sub:#5b6575; --ok:#1f8a4c; --warn:#b4570b; --bad:#c0392b; --line:#e3e6eb; --btn:#2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --txt:#e8ebf0; --sub:#9aa4b2; --line:#2a313c; --btn:#5b8cff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--txt); padding:16px; }
+  h1 { font-size:20px; margin:0 0 4px; } p.sub { color:var(--sub); margin:0 0 16px; font-size:14px; }
+  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { font-size:17px; margin:0 0 2px; } .card .id { color:var(--sub); font-size:13px; }
+  .estado { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+  .pill { padding:4px 10px; border-radius:999px; font-size:14px; font-weight:600; border:1px solid var(--line); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .botones { display:flex; gap:8px; flex-wrap:wrap; }
+  button { font:inherit; padding:10px 14px; border-radius:8px; border:1px solid var(--btn); background:var(--btn); color:#fff; cursor:pointer; }
+  button.sec { background:transparent; color:var(--btn); }
+  pre { background:var(--bg); border-radius:8px; padding:8px; font-size:12px; max-height:180px; overflow:auto; margin:12px 0 0; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Simulador de puertas y cerraduras</h1>
+<p class="sub">Cada tarjeta es un Shelly Plus 1 simulado. Abrí y cerrá la puerta como lo haría el huésped.</p>
+<div class="grid" id="grid"></div>
+<script>
+async function accion(pid, a) {
+  await fetch(`api/puerta/${pid}/${a}`, {method:'POST'});
+  cargar();
+}
+function tarjeta(s) {
+  const cer = s.cerradura_liberada
+    ? `<span class="pill ok">🔓 Liberada${s.vuelve_a_trabar_en ? ' · ' + Math.max(0, Math.round(s.vuelve_a_trabar_en)) + ' s' : ''}</span>`
+    : `<span class="pill">🔒 Trabada</span>`;
+  const pu = s.puerta_abierta ? `<span class="pill warn">🚪 Abierta</span>` : `<span class="pill">🚪 Cerrada</span>`;
+  const con = s.conectado ? `<span class="pill ok">● En línea</span>` : `<span class="pill bad">● Sin conexión</span>`;
+  return `<div class="card"><h2>${s.nombre}</h2><div class="id">${s.shelly}</div>
+    <div class="estado">${con}${cer}${pu}</div>
+    <div class="botones">
+      <button onclick="accion('${s.puerta}','abrir')">Abrir puerta</button>
+      <button onclick="accion('${s.puerta}','cerrar')">Cerrar puerta</button>
+      <button class="sec" onclick="accion('${s.puerta}','${s.conectado ? 'desconectar' : 'conectar'}')">${s.conectado ? 'Cortar internet' : 'Reconectar'}</button>
+    </div><pre>${s.log.join('\n')}</pre></div>`;
+}
+async function cargar() {
+  try {
+    const r = await fetch('api/estado');
+    document.getElementById('grid').innerHTML = (await r.json()).map(tarjeta).join('');
+  } catch (e) {}
+}
+cargar(); setInterval(cargar, 1000);
+</script>
+</body>
+</html>

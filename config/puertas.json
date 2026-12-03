@@ -1,0 +1,16 @@
+{
+  "puertas": {
+    "visicooler": {
+      "nombre": "Visicooler (bebidas)",
+      "shelly": "shelly-visicooler",
+      "camara": "cam-visicooler",
+      "abierta_si_entrada": true
+    },
+    "armario": {
+      "nombre": "Armario (snacks)",
+      "shelly": "shelly-armario",
+      "camara": "cam-balcon",
+      "abierta_si_entrada": true
+    }
+  }
+}

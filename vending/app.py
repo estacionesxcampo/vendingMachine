@@ -1,0 +1,138 @@
+"""Servidor principal (FastAPI). En el EC2 corre en 127.0.0.1:8100 detrás de Apache.
+
+Páginas de laboratorio:
+  /            prueba de compra (pago simulado) y estado de puertas y pedidos
+  /camara      para el celular: saca y sube las fotos de verificación
+Todas piden ?token=<TOKEN_LAB>.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from pydantic import BaseModel
+
+from .camara import FuenteCarpeta, FuenteCelular
+from .config import Config
+from .flujo import Flujo, PuertaOcupada
+from .hardware import ShellyPlus1
+from .mqtt_bus import MqttBus
+from .pagos import crear_pasarela
+from .pedidos import Pedido, RegistroPedidos
+from .verificacion import crear_verificador
+
+log = logging.getLogger("vending")
+WEB = Path(__file__).parent / "web"
+MAX_FOTO = 15 * 1024 * 1024
+
+
+class NuevoPedido(BaseModel):
+    puerta: str
+    productos: list[str] = []
+    monto: int = 0
+
+
+def crear_app(cfg: Config | None = None) -> FastAPI:
+    cfg = cfg or Config()
+    bus = MqttBus(cfg, os.environ.get("MQTT_CLIENTE", "vending-ec2"))
+    equipos = {pid: ShellyPlus1(bus, p) for pid, p in cfg.puertas.items()}
+    celular = FuenteCelular(cfg.datos)
+    fuente = celular if cfg.fuente_fotos == "celular" else FuenteCarpeta(cfg.datos)
+    registro = RegistroPedidos(cfg.datos)
+    flujo = Flujo(cfg, equipos, crear_pasarela(cfg.pago), fuente, crear_verificador(cfg.verificador), registro)
+
+    @asynccontextmanager
+    async def vida(_app):
+        await bus.iniciar()
+        for e in equipos.values():
+            await e.refrescar()
+        yield
+        await bus.detener()
+
+    app = FastAPI(title="Expendedora", lifespan=vida)
+
+    @app.middleware("http")
+    async def _token(request: Request, call_next):
+        if request.url.path.startswith(("/api", "/fotos")):
+            tok = request.headers.get("x-token") or request.query_params.get("token")
+            if tok != cfg.token_lab:
+                return JSONResponse({"detail": "token inválido"}, status_code=401)
+        return await call_next(request)
+
+    @app.get("/", response_class=HTMLResponse)
+    async def _compra():
+        return (WEB / "compra.html").read_text(encoding="utf-8")
+
+    @app.get("/camara", response_class=HTMLResponse)
+    async def _camara():
+        return (WEB / "camara.html").read_text(encoding="utf-8")
+
+    @app.get("/api/puertas")
+    async def _puertas():
+        return [e.estado() | {"camara": cfg.puertas[pid].camara} for pid, e in equipos.items()]
+
+    @app.get("/api/camaras")
+    async def _camaras():
+        return sorted({p.camara for p in cfg.puertas.values()})
+
+    @app.post("/api/pedidos")
+    async def _nuevo(datos: NuevoPedido):
+        try:
+            p = flujo.iniciar(Pedido(datos.puerta, datos.productos, datos.monto))
+        except KeyError:
+            raise HTTPException(404, "Puerta desconocida")
+        except PuertaOcupada:
+            raise HTTPException(409, "Esa puerta tiene una compra en curso")
+        return p.a_dict()
+
+    @app.get("/api/pedidos")
+    async def _pedidos(n: int = 20):
+        return registro.ultimos(n)
+
+    @app.get("/api/pedidos/{pid}")
+    async def _pedido(pid: str):
+        d = registro.obtener(pid)
+        if not d:
+            raise HTTPException(404)
+        return d
+
+    @app.get("/api/camara/pendientes")
+    async def _pendientes(camara: str = ""):
+        return celular.listar(camara)
+
+    @app.post("/api/camara/foto")
+    async def _subir(camara: str = Form(...), foto: UploadFile = File(...), solicitud: int | None = Form(None)):
+        if camara not in {p.camara for p in cfg.puertas.values()}:
+            raise HTTPException(404, "Cámara desconocida")
+        contenido = await foto.read(MAX_FOTO + 1)
+        if len(contenido) > MAX_FOTO:
+            raise HTTPException(413, "Foto demasiado grande")
+        if not contenido.startswith((b"\xff\xd8", b"\x89PNG")):
+            raise HTTPException(415, "Sólo JPG o PNG")
+        ext = ".png" if contenido.startswith(b"\x89PNG") else ".jpg"
+        ruta, sol = celular.entregar(camara, contenido, solicitud, ext)
+        return {"guardada": str(ruta.relative_to(cfg.datos)), "solicitud": sol}
+
+    @app.get("/fotos/{ruta:path}")
+    async def _foto(ruta: str):
+        base = (cfg.datos / "fotos").resolve()
+        archivo = (base / ruta).resolve()
+        if base not in archivo.parents or not archivo.is_file():
+            raise HTTPException(404)
+        return FileResponse(archivo)
+
+    return app
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    uvicorn.run(crear_app(), host=os.environ.get("APP_HOST", "127.0.0.1"), port=int(os.environ.get("APP_PUERTO", "8100")))
+
+
+if __name__ == "__main__":
+    main()

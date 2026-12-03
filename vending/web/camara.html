@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cámara de laboratorio</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --txt:#1c2330; --sub:#5b6575; --line:#e3e6eb; --btn:#2457c5; --ok:#1f8a4c; --warn:#b4570b; --bad:#c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --txt:#e8ebf0; --sub:#9aa4b2; --line:#2a313c; --btn:#5b8cff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--txt); padding:16px; max-width:560px; margin:auto; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  label { font-size:14px; color:var(--sub); }
+  select { width:100%; font:inherit; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--txt); margin:4px 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .pedido { font-size:19px; font-weight:700; } .pedido.vacio { font-weight:400; color:var(--sub); font-size:16px; }
+  .boton { display:block; width:100%; text-align:center; font:inherit; font-size:19px; font-weight:700; padding:18px; border-radius:12px; border:0; background:var(--btn); color:#fff; cursor:pointer; }
+  input[type=file] { display:none; }
+  #msg { margin-top:12px; min-height:1.4em; } .ok { color:var(--ok); } .bad { color:var(--bad); }
+  img { width:100%; border-radius:8px; margin-top:12px; display:none; }
+</style>
+</head>
+<body>
+<h1>📷 Cámara de verificación</h1>
+<label for="cam">Este celular hace de</label>
+<select id="cam"></select>
+
+<div class="card"><div id="pedido" class="pedido vacio">Sin fotos pendientes. Podés sacar una igual.</div></div>
+
+<label class="boton" for="archivo">Sacar foto</label>
+<input id="archivo" type="file" accept="image/*" capture="environment">
+<div id="msg"></div>
+<img id="vista" alt="Última foto subida">
+
+<script>
+const token = new URLSearchParams(location.search).get('token') || '';
+const $ = id => document.getElementById(id);
+let pendiente = null;
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const api = (ruta, op = {}) => fetch(ruta + (ruta.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token), op);
+
+async function iniciar() {
+  const r = await api('api/camaras');
+  if (!r.ok) { $('msg').innerHTML = '<span class="bad">Token inválido: abrí el enlace con ?token=...</span>'; return; }
+  const cams = await r.json();
+  $('cam').innerHTML = cams.map(c => `<option>${c}</option>`).join('');
+  const previa = leer('camara'); if (previa && cams.includes(previa)) $('cam').value = previa;
+  $('cam').onchange = () => { guardar('camara', $('cam').value); revisar(); };
+  revisar(); setInterval(revisar, 2000);
+}
+
+async function revisar() {
+  try {
+    const r = await api('api/camara/pendientes?camara=' + encodeURIComponent($('cam').value));
+    const lista = await r.json();
+    pendiente = lista[0] || null;
+    const el = $('pedido');
+    if (pendiente) {
+      el.className = 'pedido';
+      el.textContent = `Foto de ${pendiente.etapa.toUpperCase()} · pedido ${pendiente.pedido}`;
+      if (navigator.vibrate && !revisar.avisado) { navigator.vibrate(200); revisar.avisado = true; }
+    } else {
+      el.className = 'pedido vacio'; el.textContent = 'Sin fotos pendientes. Podés sacar una igual.'; revisar.avisado = false;
+    }
+  } catch (e) {}
+}
+
+// Achica la foto a 1600 px de lado mayor para que suba rápido.
+function achicar(archivo) {
+  return new Promise((ok, mal) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(b) : mal(new Error('no se pudo convertir')), 'image/jpeg', 0.85);
+    };
+    img.onerror = mal;
+    img.src = URL.createObjectURL(archivo);
+  });
+}
+
+$('archivo').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('msg').textContent = 'Subiendo…';
+  try {
+    const blob = await achicar(f);
+    const fd = new FormData();
+    fd.append('camara', $('cam').value);
+    fd.append('foto', blob, 'foto.jpg');
+    if (pendiente) fd.append('solicitud', pendiente.id);
+    const r = await api('api/camara/foto', {method: 'POST', body: fd});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    $('msg').innerHTML = d.solicitud
+      ? `<span class="ok">✓ Foto de ${d.solicitud.etapa} entregada al pedido ${d.solicitud.pedido}</span>`
+      : `<span class="ok">✓ Foto guardada (sin pedido pendiente)</span>`;
+    $('vista').src = URL.createObjectURL(blob); $('vista').style.display = 'block';
+    revisar();
+  } catch (err) {
+    $('msg').innerHTML = `<span class="bad">No se pudo subir: ${err.message}</span>`;
+  }
+  e.target.value = '';
+};
+iniciar();
+</script>
+</body>
+</html>

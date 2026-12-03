@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio de compras</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --txt:#1c2330; --sub:#5b6575; --line:#e3e6eb; --btn:#2457c5; --ok:#1f8a4c; --warn:#b4570b; --bad:#c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --txt:#e8ebf0; --sub:#9aa4b2; --line:#2a313c; --btn:#5b8cff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--txt); padding:16px; max-width:900px; margin:auto; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 12px; }
+  p.sub { color:var(--sub); margin:0 0 16px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .fila { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); }
+  label { font-size:13px; color:var(--sub); display:block; }
+  input, select { width:100%; font:inherit; padding:9px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--txt); margin-top:4px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:0; background:var(--btn); color:#fff; cursor:pointer; margin-top:12px; }
+  .pill { padding:3px 9px; border-radius:999px; font-size:13px; font-weight:600; border:1px solid var(--line); white-space:nowrap; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .puertas { display:flex; gap:8px; flex-wrap:wrap; }
+  .pedido { border-top:1px solid var(--line); padding:12px 0; } .pedido:first-child { border-top:0; }
+  .cab { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .eventos { font-size:13px; color:var(--sub); margin-top:6px; }
+  .fotos img { height:90px; border-radius:6px; margin:6px 6px 0 0; }
+  #err { color:var(--bad); margin-top:8px; }
+</style>
+</head>
+<body>
+<h1>Laboratorio de compras</h1>
+<p class="sub">Pago simulado. Al confirmar, se cobra, se pide la foto de antes, se libera la cerradura y se espera que el huésped abra y cierre.</p>
+
+<div class="card"><h2>Puertas</h2><div class="puertas" id="puertas">…</div></div>
+
+<div class="card">
+  <h2>Nueva compra</h2>
+  <div class="fila">
+    <div><label for="puerta">Puerta</label><select id="puerta"></select></div>
+    <div><label for="productos">Productos (separados por coma)</label><input id="productos" value="Coca-Cola 500 ml"></div>
+    <div><label for="monto">Monto (Gs.)</label><input id="monto" type="number" value="10000"></div>
+  </div>
+  <button id="comprar">Pagar (simulado) y abrir</button>
+  <div id="err"></div>
+</div>
+
+<div class="card"><h2>Últimos pedidos</h2><div id="pedidos">…</div></div>
+
+<script>
+const token = new URLSearchParams(location.search).get('token') || '';
+const $ = id => document.getElementById(id);
+const api = (ruta, op = {}) => fetch(ruta + (ruta.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token), op);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COLOR = {completado:'ok', revisar:'warn', alerta_puerta_abierta:'warn', pago_rechazado:'bad', no_abrio:'bad', error:'bad'};
+let primera = true;
+
+async function cargar() {
+  try {
+    const rp = await api('api/puertas');
+    if (rp.status === 401) { $('puertas').innerHTML = '<span class="bad">Token inválido: abrí la página con ?token=...</span>'; return; }
+    const puertas = await rp.json();
+    $('puertas').innerHTML = puertas.map(p => `<span class="pill ${p.en_linea ? '' : 'bad'}">${esc(p.nombre)}: ${p.en_linea ? '' : 'sin conexión · '}${p.abierta == null ? '¿?' : p.abierta ? '🚪 abierta' : 'cerrada'} · ${p.cerradura_liberada ? '🔓' : '🔒'}</span>`).join('');
+    if (primera) { $('puerta').innerHTML = puertas.map(p => `<option value="${esc(p.puerta)}">${esc(p.nombre)}</option>`).join(''); primera = false; }
+    const pedidos = await (await api('api/pedidos?n=10')).json();
+    $('pedidos').innerHTML = pedidos.length ? pedidos.map(pedido).join('') : '<span class="sub">Todavía no hay pedidos.</span>';
+  } catch (e) {}
+}
+
+function pedido(p) {
+  const fotos = [p.foto_antes, p.foto_despues].filter(Boolean)
+    .map(f => `<a href="fotos/${esc(f)}?token=${encodeURIComponent(token)}" target="_blank"><img src="fotos/${esc(f)}?token=${encodeURIComponent(token)}" alt=""></a>`).join('');
+  const t0 = p.eventos.length ? p.eventos[0].t : 0;
+  const ev = p.eventos.map(e => `+${Math.round(e.t - t0)}s ${esc(e.estado)}${e.detalle ? ' (' + esc(e.detalle) + ')' : ''}`).join(' → ');
+  return `<div class="pedido"><div class="cab"><strong>${esc(p.id)} · ${esc(p.puerta)} · Gs. ${Number(p.monto).toLocaleString('es-PY')}</strong>
+    <span class="pill ${COLOR[p.estado] || ''}">${esc(p.estado)}</span></div>
+    <div>${esc(p.productos.join(', '))}${p.alerta ? ` · <span class="warn">${esc(p.alerta)}</span>` : ''}</div>
+    <div class="eventos">${ev}</div><div class="fotos">${fotos}</div></div>`;
+}
+
+$('comprar').onclick = async () => {
+  $('err').textContent = '';
+  const body = {puerta: $('puerta').value, monto: Number($('monto').value) || 0,
+                productos: $('productos').value.split(',').map(s => s.trim()).filter(Boolean)};
+  const r = await api('api/pedidos', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) $('err').textContent = (await r.json()).detail || 'Error';
+  cargar();
+};
+cargar(); setInterval(cargar, 1500);
+</script>
+</body>
+</html>
