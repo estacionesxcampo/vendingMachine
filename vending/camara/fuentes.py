@@ -51,18 +51,34 @@ class FuenteCelular:
         self.datos = datos
         self._ids = itertools.count(1)
         self.pendientes: dict[int, SolicitudFoto] = {}
+        self._visto: dict[str, float] = {}   # última vez que la página /camara consultó por cada cámara
+
+    SIN_CELULAR = 10     # si la página de cámara no consultó en estos segundos, no hay nadie para sacar la foto
+    ESPERA_SIN_CELULAR = 3
+
+    def conectada(self, camara: str) -> bool:
+        return time.time() - self._visto.get(camara, 0) < self.SIN_CELULAR
 
     async def pedir_foto(self, camara, pedido_id, etapa, segundos):
         s = SolicitudFoto(next(self._ids), camara, pedido_id, etapa, futuro=asyncio.get_running_loop().create_future())
         self.pendientes[s.id] = s
+        limite = time.time() + segundos
+        minimo = time.time() + self.ESPERA_SIN_CELULAR
         try:
-            return await asyncio.wait_for(s.futuro, timeout=segundos)
-        except asyncio.TimeoutError:
+            while time.time() < limite:
+                try:
+                    return await asyncio.wait_for(asyncio.shield(s.futuro), timeout=min(1.0, max(0.05, limite - time.time())))
+                except asyncio.TimeoutError:
+                    # Nadie tiene abierta la página de cámara: no hacer esperar al cliente por una foto que no va a llegar.
+                    if time.time() >= minimo and not self.conectada(camara):
+                        return None
             return None
         finally:
             self.pendientes.pop(s.id, None)
 
     def listar(self, camara: str | None = None) -> list[dict]:
+        if camara:
+            self._visto[camara] = time.time()
         return [s.publico() for s in self.pendientes.values() if camara in (None, "", s.camara)]
 
     def entregar(self, camara: str, contenido: bytes, solicitud_id: int | None = None, ext: str = ".jpg") -> tuple[Path, dict | None]:

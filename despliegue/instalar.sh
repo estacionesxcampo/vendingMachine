@@ -82,6 +82,8 @@ TOKEN=$(grep -E '^TOKEN_LAB=' $ENVF | cut -d= -f2)
 # Ajustes de versiones anteriores: 8 s era poco para que el huésped llegue a abrir.
 sed -i -e 's/^SEGUNDOS_LIBERADA=8$/SEGUNDOS_LIBERADA=20/' -e 's/^ESPERA_APERTURA=30$/ESPERA_APERTURA=22/' $ENVF
 grep -q '^DEPARTAMENTOS=' $ENVF || echo "DEPARTAMENTOS=1,2,3,4,5,6" >> $ENVF
+# Botones "Abrir/Cerrar puerta (simulado)" en la tienda mientras no haya Shelly reales (dejar vacío para quitarlos).
+grep -q '^SIMULADOR_URL=' $ENVF || echo "SIMULADOR_URL=http://127.0.0.1:8101" >> $ENVF
 
 # ---------- Broker MQTT propio ----------
 # La expendedora usa su PROPIO broker en 127.0.0.1:$PUERTO_MQTT. Nunca toca el Mosquitto

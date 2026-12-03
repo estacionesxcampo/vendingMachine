@@ -164,6 +164,7 @@ def crear_routers(cfg, db, cuentas: Cuentas, catalogo, registro, flujo, equipos)
             res.append({"id": pid, "nombre": p.nombre, "en_linea": bool(e.en_linea),
                         "ocupada": flujo.ocupada(pid),
                         "segundos_liberada": cfg.segundos_liberada,
+                        "simulador": bool(cfg.simulador_url),
                         "productos": catalogo.listar(pid)})
         return res
 
@@ -188,6 +189,26 @@ def crear_routers(cfg, db, cuentas: Cuentas, catalogo, registro, flujo, equipos)
         if not d or (d.get("usuario_id") != u["id"] and u["rol"] != "admin"):
             raise HTTPException(404)
         return d
+
+    @tienda.post("/pedidos/{pid}/simular/{accion}")
+    async def _simular(pid: str, accion: str, u: dict = Depends(usuario_actual)):
+        """Sólo laboratorio: abre o cierra la puerta en el Shelly simulado, como lo haría el huésped."""
+        if not cfg.simulador_url or accion not in ("abrir", "cerrar"):
+            raise HTTPException(404)
+        d = registro.obtener(pid)
+        if not d or (d.get("usuario_id") != u["id"] and u["rol"] != "admin"):
+            raise HTTPException(404)
+        if d.get("terminado"):
+            raise HTTPException(409, "La compra ya terminó")
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=5) as cli:
+                r = await cli.post(f"{cfg.simulador_url.rstrip('/')}/api/puerta/{d['puerta']}/{accion}",
+                                   headers={"x-token": cfg.token_lab})
+                r.raise_for_status()
+        except httpx.HTTPError:
+            raise HTTPException(503, "El simulador no responde")
+        return {"ok": True}
 
     @tienda.get("/mis-pedidos")
     async def _mis(u: dict = Depends(usuario_actual)):

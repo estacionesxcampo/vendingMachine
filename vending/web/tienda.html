@@ -46,6 +46,8 @@
   .estado { text-align:center; padding:28px 16px; }
   .estado .ico { font-size:64px; line-height:1; } .estado h2 { font-size:24px; margin:16px 0 8px; } .estado p { color:var(--sub); margin:0; font-size:17px; }
   .cuenta { font-size:56px; font-weight:800; color:var(--pri); font-family:var(--fuente-marca); margin-top:12px; font-variant-numeric:tabular-nums; }
+  .lab { margin-top:22px; padding:12px 14px 14px; border:1px dashed var(--acento); border-radius:12px; text-align:left; }
+  .lab small { color:var(--sub); font-size:13px; } .lab .btn { margin-top:10px; }
   .pasos { display:flex; justify-content:center; gap:6px; margin-top:24px; } .pasos i { width:28px; height:6px; border-radius:3px; background:var(--line); } .pasos i.on { background:var(--pri); }
   .hist { list-style:none; padding:0; margin:0; } .hist li { padding:12px 0; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; }
   .hist li:first-child { border-top:0; } .hist .det { color:var(--sub); font-size:14px; }
@@ -109,6 +111,10 @@
       <p id="pTexto"></p>
       <div class="cuenta oculto" id="pCuenta"></div>
       <div class="pasos" id="pPasos"></div>
+      <div class="lab oculto" id="pLab">
+        <small>🧪 Modo prueba: todavía no hay cerradura real. Simulá lo que haría el huésped.</small>
+        <button class="btn sec" id="pLabBtn"></button>
+      </div>
       <button class="btn oculto" id="pVolver">Volver a la tienda</button>
     </div>
   </section>
@@ -251,6 +257,7 @@ function paso(e) {
 }
 async function seguir(pid) {
   ver('vPedido'); $('pVolver').classList.add('oculto');
+  if (!catalogo.length) { try { catalogo = await api('/api/tienda/catalogo'); } catch (e) {} }
   clearInterval(seguimiento);
   const tick = async () => {
     let p;
@@ -266,7 +273,7 @@ function mostrar(p) {
   const seg = (catalogo.find(x => x.id === p.puerta) || {}).segundos_liberada || 20;
   const e = p.estado, k = paso(e);
   let ico = '⏳', tit = 'Procesando el pago…', txt = '', cuenta = null;
-  if (k === 'preparando') { ico = '🔐'; tit = 'Preparando la puerta…'; txt = 'Un momento.'; }
+  if (k === 'preparando') { ico = '🔐'; tit = 'Preparando la puerta…'; txt = e === 'foto_antes' ? 'Tomando la foto de control. Un momento.' : 'Un momento.'; }
   if (k === 'liberada') {
     ico = '🔓'; tit = '¡Abrí la puerta ahora!'; txt = `${nombre} está desbloqueada.`;
     const ev = p.eventos.filter(x => x.estado === 'liberada').pop();
@@ -281,10 +288,23 @@ function mostrar(p) {
   if (e === 'error') { ico = '⚠️'; tit = 'Hubo un problema'; txt = p.eventos.some(x => x.estado === 'abierta') ? 'Avisá al anfitrión.' : 'No se te cobró nada. Probá de nuevo en un rato.'; }
   $('pIco').textContent = ico; $('pTitulo').textContent = tit; $('pTexto').textContent = txt;
   $('pCuenta').classList.toggle('oculto', cuenta === null); if (cuenta !== null) $('pCuenta').textContent = cuenta;
+  const sim = (catalogo.find(x => x.id === p.puerta) || {}).simulador;
+  const labAccion = !sim ? null : k === 'liberada' ? 'abrir' : k === 'abierta' ? 'cerrar' : null;
+  $('pLab').classList.toggle('oculto', !labAccion);
+  if (labAccion && $('pLabBtn').dataset.accion !== labAccion) {
+    $('pLabBtn').dataset.accion = labAccion; $('pLabBtn').disabled = false;
+    $('pLabBtn').textContent = labAccion === 'abrir' ? '🚪 Abrir la puerta (simulado)' : '🚪 Cerrar la puerta (simulado)';
+  }
+  $('pLabBtn').dataset.pedido = p.id;
   const i = PASOS.indexOf(k);
   $('pPasos').innerHTML = PASOS.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('');
 }
 $('pVolver').onclick = () => abrirTienda();
+$('pLabBtn').onclick = async () => {
+  const b = $('pLabBtn'); b.disabled = true;
+  try { await api(`/api/tienda/pedidos/${encodeURIComponent(b.dataset.pedido)}/simular/${b.dataset.accion}`, {}); }
+  catch (e) { b.disabled = false; $('pTexto').textContent = e.message; }
+};
 setInterval(() => { if (!$('vTienda').classList.contains('oculto') && !$('dPago').open) api('/api/tienda/catalogo').then(c => { catalogo = c; pintar(); }).catch(() => {}); }, 5000);
 inicio();
 </script>

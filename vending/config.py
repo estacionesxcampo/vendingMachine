@@ -69,6 +69,9 @@ class Config:
     # Qué implementación usar en cada pieza
     fuente_fotos: str = os.environ.get("FUENTE_FOTOS", "celular")   # celular | carpeta
     verificador: str = os.environ.get("VERIFICADOR", "simulado")    # simulado | (ia, más adelante)
+    # Simulador de Shelly (laboratorio). Si está, la tienda muestra botones "Abrir/Cerrar puerta (prueba)".
+    # Dejarlo vacío cuando estén los Shelly reales.
+    simulador_url: str = os.environ.get("SIMULADOR_URL", "")
     pago: str = os.environ.get("PAGO", "simulado")                   # simulado | (bancard, al final)
     registro: str = os.environ.get("REGISTRO", "archivo")            # archivo | mysql
 

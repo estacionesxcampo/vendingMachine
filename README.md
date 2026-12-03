@@ -70,7 +70,8 @@ Con `REGISTRO=mysql` el sistema usa la base `vending` (base y usuario propios; n
 
 - **Tienda** (`/tienda`): el huésped crea su cuenta (nombre, email, WhatsApp, departamento), elige productos
   de cada puerta con precio y stock reales, paga (simulado por ahora) y sigue en pantalla cada paso:
-  abrir, sacar, cerrar. Ve su historial de compras.
+  abrir, sacar, cerrar. Ve su historial de compras. Mientras se usa el simulador (`SIMULADOR_URL`), la
+  pantalla de seguimiento muestra un botón para abrir y cerrar la puerta simulada.
 - **Administración** (`/admin`): resumen (ventas 24 h, puertas, stock bajo), pedidos con fotos y pasos,
   productos y precios, stock por puerta (con historial de movimientos), usuarios (activar, desactivar, crear),
   apertura manual de puertas para reponer y auditoría de todo lo que hace cada admin.
@@ -126,7 +127,7 @@ Para quitarlo: `sudo systemctl disable --now vending-app vending-sim vending-bro
    activar *RPC over MQTT* y *Generic status update over MQTT*, SSL activado.
 3. Entrada SW del Shelly en modo **switch** (no "button"), con el sensor magnético de la puerta.
    Si "abierta" sale al revés, cambiar `abierta_si_entrada` en `config/puertas.json`.
-4. Apagar el simulador. Nada más cambia.
+4. Apagar el simulador y dejar `SIMULADOR_URL=` vacío en `/etc/vending.env` (quita los botones de prueba de la tienda). Nada más cambia.
 
 ## Estructura
 
